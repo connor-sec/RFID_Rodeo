@@ -14,6 +14,10 @@ Maintained by [@connor-sec](https://github.com/connor-sec).
 
 Open `rfid-rodeo.html` (v1.5) in any modern browser. That's it — no install, no server.
 
+## Flipper Zero app
+
+[`flipper/`](flipper/) is the on-device version. It opens a `.rfid` file saved on your Flipper and shows the matching Proxmark clone command. It works with `H10301`, `HIDProx` and `HIDExt` files, and is built for [Momentum](https://momentum-fw.dev/) firmware mntm-012. See its [README](flipper/README.md) for how to build and use it.
+
 ## ⚠️ Authorized use only — for security research and education
 
 **Authorized use.** This is an offline reference and calculator. It transforms values you enter; it does not read, write, transmit, or clone any physical card by itself. Use it only within an expressly authorized and documented testing scope. Accessing, duplicating, or using access-control credentials without authorization may violate law, contract, or organizational policy — authorization can come from ownership or from explicit permission to test a credential owned by someone else, such as your employer.
@@ -73,6 +77,8 @@ cd tests && npm install && npm test
 ```
 
 `tests/gen-vectors.js` rebuilds `tests/vectors.json` when a local packer binary is available (`HARNESS=/path/to/harness node gen-vectors.js`). `tests/harness.c` is that packer; its header says how to build it against a Proxmark3 checkout. The committed vectors are what `npm test` uses, so the check does not need Proxmark sources.
+
+The Flipper app has its own tests in `flipper/tests/`. GitHub runs them, and builds the app, on every pull request that changes `flipper/`.
 
 ## License
 
