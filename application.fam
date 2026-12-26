@@ -14,6 +14,7 @@ App(
         "rfid_rodeo.c",
         "rfid_rodeo_parse.c",
         "rfid_rodeo_h10301.c",
+        "rfid_rodeo_hid.c",
         "rfid_rodeo_scene.c",
         "scenes/rfid_rodeo_scene_file_select.c",
         "scenes/rfid_rodeo_scene_result.c",
@@ -22,6 +23,6 @@ App(
     stack_size=4 * 1024,
     fap_category="Tools",
     fap_icon="rfid_rodeo_10px.png",
-    fap_version="1.0",
-    fap_description="RFID Rodeo - reads a saved Flipper .rfid dump and outputs the Proxmark3 clone command (HID H10301). Derived from connor-sec/RFID_Rodeo (AGPL-3.0).",
+    fap_version="1.1",
+    fap_description="RFID Rodeo - reads a saved Flipper .rfid dump and outputs the Proxmark3 clone command (HID H10301, HIDProx, HIDExt). Derived from connor-sec/RFID_Rodeo (AGPL-3.0).",
 )

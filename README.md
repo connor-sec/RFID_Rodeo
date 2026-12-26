@@ -13,14 +13,24 @@ Flipper already saved and does the same math on-device.
 
 ## Scope
 
-**HID H10301 (26-bit) only.** That is the one on-disk mapping verified on
-Momentum (mntm-012). Any other key type (EM4100, Indala26, AWID, Pyramid, ...)
-is reported as unsupported rather than guessed, because those formats store
-their credential data differently on disk.
+| Flipper key type | Data | Command |
+| --- | --- | --- |
+| `H10301` (26-bit) | 3 bytes | `lf hid clone -w H10301 --fc <FC> --cn <CN>` |
+| `HIDProx` (other HID cards, up to 43 bits) | 6 bytes | `lf hid clone -r <raw>` |
+| `HIDExt` (long HID cards) | 12 bytes | `lf hid clone -r <raw>` |
+
+For `HIDProx` and `HIDExt` the Flipper stores the whole frame, so the command
+copies it as it is. The app does not guess the card format or show an FC and CN
+for them.
+
+Any other key type (EM4100, Indala26, AWID, Pyramid, ...) is reported as
+unsupported rather than guessed, because those formats store their credential
+data differently on disk.
 
 ## Flow
 
 1. **Pick file** — a file browser opens on `/ext/lfrfid`, filtered to `.rfid`.
+   Later picks start from the last file chosen.
 2. **Result** — the file is parsed with the firmware `flipper_format` API.
    It must be a Flipper RFID key file: header `Filetype: Flipper RFID key`
    and `Version: 1`.
@@ -29,8 +39,12 @@ their credential data differently on disk.
      the command `lf hid clone -w H10301 --fc <FC> --cn <CN>`.
    - A shorter or longer `Data` field is rejected. The app does not keep the
      first 3 bytes of a longer field.
-   - Any other key type: "Unsupported: H10301 only".
-   - `Left = Pick` returns to the browser. `Right = Save` (H10301 only).
+   - `Key type` is `HIDProx` (6 bytes) or `HIDExt` (12 bytes): shows file name,
+     key type, the card length when the header gives it, and the command
+     `lf hid clone -r <raw>`.
+   - Any other key type: "Unsupported key type".
+   - `Left = Pick` returns to the browser. `Right = Save`
+     when there is a command.
 3. **Saved** — writes the command under `/ext/apps_data/rfid_rodeo/`. The file
    name is the path relative to `/ext/lfrfid` (slashes become underscores), so
    `Office/card.rfid` and `Home/card.rfid` do not overwrite each other. If
@@ -81,33 +95,29 @@ and not a standalone ufbt build.
 ### Optional: ufbt
 
 [ufbt](https://pypi.org/project/ufbt/) can build this app without the rest of
-the firmware tree. Point it at Momentum's SDK index. The `release` channel of
-that index is mntm-012:
+the firmware tree. This uses the SDK attached to Momentum's mntm-012 release:
 
 ```
 python3 -m pip install --upgrade ufbt
-ufbt update --index-url https://up.momentum-fw.dev/firmware/directory.json --channel release
+ufbt update --hw-target f7 --url https://github.com/Next-Flip/Momentum-Firmware/releases/download/mntm-012/flipper-z-f7-sdk-mntm-012.zip
 ufbt
 ```
 
-The FAP is written to `dist/rfid_rodeo.fap`. If the release channel later
-moves past mntm-012, pin this SDK directory instead (`--index-url` is the
-branch root in branch mode):
-
-```
-ufbt update --index-url https://up.momentum-fw.dev/builds/firmware --branch mntm-012
-```
+The FAP is written to `dist/rfid_rodeo.fap`. The Build workflow does the same on
+every pull request.
 
 ## Host test
 
-The H10301 frame math has no Flipper dependency. From this directory:
+The conversions have no Flipper dependency. From this directory:
 
 ```
 gcc -std=c11 -Wall -Wextra -Werror -o test_h10301 tests/test_h10301.c rfid_rodeo_h10301.c
 ./test_h10301
+gcc -std=c11 -Wall -Wextra -Werror -o test_hid tests/test_hid.c rfid_rodeo_hid.c
+./test_hid
 ```
 
-That test is not linked into the FAP (`application.fam` lists the app
+The tests are not linked into the FAP (`application.fam` lists the app
 sources explicitly).
 
 ## License

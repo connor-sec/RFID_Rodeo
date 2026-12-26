@@ -1,3 +1,6 @@
 *.fap
 build/
 test_h10301
+dist/
+.vscode/
+test_hid

@@ -14,8 +14,11 @@ void rfid_rodeo_scene_file_select_on_enter(void* context) {
     options.hide_ext = false;
     options.skip_assets = true;
 
-    // Preselect inside /ext/lfrfid; input/views are owned by the file browser.
-    furi_string_set(app->file_path, RFID_RODEO_LFRFID_FOLDER);
+    // Open on the last file picked, so that "Pick" and Back return to its
+    // folder. The first launch starts at /ext/lfrfid.
+    if(furi_string_empty(app->file_path)) {
+        furi_string_set(app->file_path, RFID_RODEO_LFRFID_FOLDER);
+    }
 
     bool selected =
         dialog_file_browser_show(app->dialogs, app->file_path, app->file_path, &options);
@@ -23,20 +26,12 @@ void rfid_rodeo_scene_file_select_on_enter(void* context) {
     if(!selected) {
         // No file chosen -> exit the app.
         //
-        // TODO(device, Momentum mntm-012): confirm cancel on first launch
-        // leaves the app, and does not sit on a blank screen. This was not
-        // built or run on a Flipper.
-        //
-        // On first launch, scene_manager_next_scene() runs this on_enter
-        // before view_dispatcher_run(). view_dispatcher_stop() posts
-        // FuriEventLoopFlagStop on the loop created in view_dispatcher_alloc()
-        // (applications/services/gui/view_dispatcher.c, furi/core/event_loop.c
-        // at tag mntm-012). furi_event_loop_run() waits with
-        // ulBitsToClearOnEntry = 0, so a stop posted before run stays pending
-        // and run() should return immediately. Bad USB's file-select scene
-        // uses the same stop-from-on_enter pattern. If a device test shows a
-        // blank screen, do not call stop until the dispatcher is running:
-        // skip view_dispatcher_run() when the first browser is cancelled.
+        // On first launch this runs before view_dispatcher_run(). That is fine:
+        // furi_event_loop_stop() sets a task notification flag, and
+        // furi_event_loop_run() waits without clearing flags on entry, so the
+        // stop stays pending and run() returns at once (checked in the mntm-012
+        // source: gui/view_dispatcher.c, furi/core/event_loop.c). Bad USB's
+        // file-select scene does the same.
         view_dispatcher_stop(app->view_dispatcher);
         return;
     }

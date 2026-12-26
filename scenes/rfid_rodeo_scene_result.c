@@ -21,24 +21,25 @@ void rfid_rodeo_scene_result_on_enter(void* context) {
     furi_string_reset(t);
 
     if(app->status == RfidRodeoParseOk) {
-        furi_string_printf(
-            t,
-            "\e#%s\e#\n"
-            "Key type: %s\n"
-            "FC: %u   CN: %u\n"
-            "Payload: %02X %02X %02X\n"
-            "Frame(26b): %07lX\n"
-            "\e#Proxmark:\e#\n"
-            "%s\n",
-            app->key_name,
-            app->key_type,
-            (unsigned)app->fc,
-            (unsigned)app->cn,
-            app->data[0],
-            app->data[1],
-            app->data[2],
-            (unsigned long)app->frame,
-            app->command);
+        // In a scroll element "\e#" makes the line it starts bold. It is not
+        // closed: a second one would be drawn as a "#".
+        furi_string_printf(t, "\e#%s\nKey type: %s\n", app->key_name, app->key_type);
+        if(app->is_h10301) {
+            furi_string_cat_printf(
+                t,
+                "FC: %u   CN: %u\n"
+                "Payload: %02X %02X %02X\n"
+                "Frame(26b): %07lX\n",
+                (unsigned)app->fc,
+                (unsigned)app->cn,
+                app->data[0],
+                app->data[1],
+                app->data[2],
+                (unsigned long)app->frame);
+        } else if(app->hid_bits != 0) {
+            furi_string_cat_printf(t, "Length: %u bits\n", (unsigned)app->hid_bits);
+        }
+        furi_string_cat_printf(t, "\e#Proxmark:\n%s\n", app->command);
 
         widget_add_text_scroll_element(app->widget, 0, 0, 128, 52, furi_string_get_cstr(t));
         widget_add_button_element(
@@ -48,11 +49,11 @@ void rfid_rodeo_scene_result_on_enter(void* context) {
     } else if(app->status == RfidRodeoParseUnsupported) {
         furi_string_printf(
             t,
-            "\e#Unsupported: H10301 only\e#\n"
+            "\e#Unsupported key type\n"
             "File: %s\n"
             "Key type: %s\n\n"
-            "EM4100, Indala26, AWID,\n"
-            "Pyramid and others store\n"
+            "Only H10301, HIDProx and\n"
+            "HIDExt work. Others store\n"
             "credential data differently\n"
             "on disk. Auto-converting\n"
             "them is not safe, so this\n"
@@ -66,12 +67,13 @@ void rfid_rodeo_scene_result_on_enter(void* context) {
     } else {
         furi_string_printf(
             t,
-            "\e#Could not read file\e#\n"
+            "\e#Could not read file\n"
             "File: %s\n\n"
             "Need a Flipper RFID key\n"
             "header (Filetype and\n"
-            "Version: 1). H10301 Data\n"
-            "must be exactly 3 bytes.\n",
+            "Version: 1). Data must be\n"
+            "3 bytes for H10301, 6 for\n"
+            "HIDProx, 12 for HIDExt.\n",
             app->key_name);
 
         widget_add_text_scroll_element(app->widget, 0, 0, 128, 52, furi_string_get_cstr(t));

@@ -89,19 +89,30 @@ static bool rfid_rodeo_save_command(RfidRodeoApp* app, FuriString* out_path) {
             body,
             "# RFID Rodeo - Proxmark3 clone command\n"
             "# Source: %s\n"
-            "# Key type: %s  FC: %u  CN: %u  Frame(26b): %07lX\n"
-            "%s\n",
+            "# Key type: %s",
             furi_string_get_cstr(app->file_path),
-            app->key_type,
-            (unsigned)app->fc,
-            (unsigned)app->cn,
-            (unsigned long)app->frame,
-            app->command);
+            app->key_type);
+        if(app->is_h10301) {
+            furi_string_cat_printf(
+                body,
+                "  FC: %u  CN: %u  Frame(26b): %07lX",
+                (unsigned)app->fc,
+                (unsigned)app->cn,
+                (unsigned long)app->frame);
+        } else if(app->hid_bits != 0) {
+            furi_string_cat_printf(body, "  Length: %u bits", (unsigned)app->hid_bits);
+        }
+        furi_string_cat_printf(body, "\n%s\n", app->command);
         size_t len = furi_string_size(body);
         ok = storage_file_write(file, furi_string_get_cstr(body), len) == len;
         furi_string_free(body);
+        ok = storage_file_close(file) && ok;
+        // Do not leave half a command behind (card full or pulled out). This
+        // file was created just above, so no older file can be lost.
+        if(!ok) storage_simply_remove(app->storage, furi_string_get_cstr(out_path));
+    } else {
+        storage_file_close(file);
     }
-    storage_file_close(file);
     storage_file_free(file);
     return ok;
 }
@@ -118,7 +129,7 @@ void rfid_rodeo_scene_saved_on_enter(void* context) {
     if(ok) {
         furi_string_printf(
             t,
-            "\e#Saved\e#\n"
+            "\e#Saved\n"
             "Command written to:\n"
             "%s\n\n"
             "%s\n\n"
@@ -128,7 +139,7 @@ void rfid_rodeo_scene_saved_on_enter(void* context) {
     } else {
         furi_string_printf(
             t,
-            "\e#Save failed\e#\n"
+            "\e#Save failed\n"
             "Could not write to:\n"
             "%s\n\n"
             "Back = pick another file.",
