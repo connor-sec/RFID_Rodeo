@@ -1,0 +1,28 @@
+App(
+    appid="rfid_rodeo",
+    name="RFID Rodeo",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="rfid_rodeo_app",
+    requires=[
+        "gui",
+        "storage",
+        "dialogs",
+    ],
+    # Explicit list: fbt's default "*.c*" glob is recursive and would compile
+    # tests/test_h10301.c (a host binary with its own main) into the FAP.
+    sources=[
+        "rfid_rodeo.c",
+        "rfid_rodeo_parse.c",
+        "rfid_rodeo_h10301.c",
+        "rfid_rodeo_hid.c",
+        "rfid_rodeo_scene.c",
+        "scenes/rfid_rodeo_scene_file_select.c",
+        "scenes/rfid_rodeo_scene_result.c",
+        "scenes/rfid_rodeo_scene_saved.c",
+    ],
+    stack_size=4 * 1024,
+    fap_category="Tools",
+    fap_icon="rfid_rodeo_10px.png",
+    fap_version="1.1",
+    fap_description="RFID Rodeo - reads a saved Flipper .rfid dump and outputs the Proxmark3 clone command (HID H10301, HIDProx, HIDExt). Derived from connor-sec/RFID_Rodeo (AGPL-3.0).",
+)

@@ -1,0 +1,21 @@
+name: Host test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  h10301-frame:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compile and run the H10301 frame test
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -o test_h10301 \
+            tests/test_h10301.c rfid_rodeo_h10301.c
+          ./test_h10301
+      - name: Compile and run the HIDProx and HIDExt test
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -o test_hid \
+            tests/test_hid.c rfid_rodeo_hid.c
+          ./test_hid
