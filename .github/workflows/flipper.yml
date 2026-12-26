@@ -1,0 +1,59 @@
+name: Flipper app
+
+on:
+  push:
+    branches: [main]
+    paths: ['flipper/**', '.github/workflows/flipper.yml']
+  pull_request:
+    branches: [main]
+    paths: ['flipper/**', '.github/workflows/flipper.yml']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: flipper
+
+jobs:
+  host-test:
+    name: Host tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: H10301 frame test
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -o test_h10301 \
+            tests/test_h10301.c rfid_rodeo_h10301.c
+          ./test_h10301
+
+      - name: HIDProx and HIDExt test
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -o test_hid \
+            tests/test_hid.c rfid_rodeo_hid.c
+          ./test_hid
+
+  fap:
+    name: Build for Momentum mntm-012
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install ufbt and the Momentum SDK
+        run: |
+          python3 -m pip install --upgrade ufbt
+          ufbt update --hw-target f7 --url https://github.com/Next-Flip/Momentum-Firmware/releases/download/mntm-012/flipper-z-f7-sdk-mntm-012.zip
+
+      - name: Build
+        run: ufbt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rfid_rodeo-mntm-012
+          path: flipper/dist/*.fap
+          if-no-files-found: error

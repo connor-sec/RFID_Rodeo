@@ -7,8 +7,7 @@ Built for [Momentum](https://momentum-fw.dev/) firmware **mntm-012**, not stock
 Flipper firmware. See [Firmware](#firmware) below.
 
 This is the on-device counterpart to the host-side
-[RFID Rodeo](https://github.com/connor-sec/RFID_Rodeo) Wiegand parity
-calculator. The web tool transforms typed values; this app reads a file the
+[RFID Rodeo](../README.md) Wiegand parity calculator, in the same repository. The web tool transforms typed values; this app reads a file the
 Flipper already saved and does the same math on-device.
 
 ## Scope
@@ -77,7 +76,7 @@ This app targets Momentum **mntm-012** (mainline stable):
 - https://momentum-fw.dev/releases/mntm-012
 - https://github.com/Next-Flip/Momentum-Firmware/releases/tag/mntm-012
 
-Copy this folder into a Momentum tree at `applications_user/rfid_rodeo`.
+Copy this `flipper` folder into a Momentum tree at `applications_user/rfid_rodeo`.
 
 ## Build
 
@@ -103,8 +102,8 @@ ufbt update --hw-target f7 --url https://github.com/Next-Flip/Momentum-Firmware/
 ufbt
 ```
 
-The FAP is written to `dist/rfid_rodeo.fap`. The Build workflow does the same on
-every pull request.
+The FAP is written to `dist/rfid_rodeo.fap`. The Flipper app workflow
+does the same on every pull request that changes this folder.
 
 ## Host test
 
