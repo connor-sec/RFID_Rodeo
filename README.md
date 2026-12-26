@@ -12,7 +12,7 @@ Maintained by [@connor-sec](https://github.com/connor-sec).
 
 ## Usage
 
-Open `rfid-rodeo.html` (v1.4) in any modern browser. That's it — no install, no server.
+Open `rfid-rodeo.html` (v1.5) in any modern browser. That's it — no install, no server.
 
 ## ⚠️ Authorized use only — for security research and education
 
@@ -34,13 +34,13 @@ The goal is simple: one fully offline HTML file you can keep on a laptop, a USB 
 
 ## Features
 
-* **~76 card formats** with detailed bit-layout tables and a universal color key by field type.
+* **80 card formats** with detailed bit-layout tables and a universal color key by field type.
 * **Per-format verification status** — each format is badged **Verified** (field positions and parity checked against the Proxmark client reference), **Documented** (published layout, including a few non-linear layouts checked against the same reference), or **Reference** (shown for completeness, not computed).
 * **Per-format calculator** — encode field values into a raw frame, or decode a raw hex frame (with parity checks). Invalid input, including values that do not fit the field or the frame, is rejected with a message. No truncated frame is emitted.
 * **Compare two formats** side by side.
 * **Identify a captured frame** — paste raw Wiegand bits, or hex plus a bit length. Hex without a length is tried at every width the digits can represent, and each width is labeled.
 * **Value converter** — Hex / Dec / Bin (bidirectional) plus ASCII and Yubico modHex, with an optional zero-pad.
-* **Flipper ↔ Proxmark tool** — add parity to go Flipper → Proxmark, or strip and verify parity to go Proxmark → Flipper (accepts hex or Wiegand binary in both directions). It also generates a copy-ready Proxmark clone command (e.g. `lf hid clone -w H10301 --fc 95 --cn 3405`). Flipper `.rfid` export is **gated to protocols verified against the Flipper firmware** (currently HID H10301) — other formats show a clear note rather than emitting a file the Flipper cannot load.
+* **Flipper ↔ Proxmark tool** — add parity to go Flipper → Proxmark, or strip and verify parity to go Proxmark → Flipper (accepts hex or Wiegand binary in both directions). It also generates a copy-ready Proxmark clone command (e.g. `lf hid clone -w H10301 --fc 95 --cn 3405`). If Proxmark would not build the exact frame from the field values, the command sends the raw bits with `--bin` instead. Flipper `.rfid` export is **gated to protocols verified against the Flipper firmware** (currently HID H10301) — other formats show a clear note instead.
 
 > **On "Proxmark" vs "Proxmark3":** the tool says "Proxmark" generically — the Proxmark5 is expected to share the same client commands, and the iCopy-XS (reverse-engineered by Lab401) already runs Proxmark under the hood, so the label isn't tied to one device.
 
@@ -66,13 +66,13 @@ A huge shout-out to Langston Clements & Dan Goga for their excellent DEF CON tal
 
 ## Tests
 
-The page itself stays one offline file with no runtime dependencies. `tests/` checks it against Wiegand frames packed by Proxmark3 `wiegand_formats.c` (RFID Research Group / Iceman, commit `0bf02faa`, 2026-11-16).
+The page itself stays one offline file with no runtime dependencies. `tests/` checks it against Wiegand frames packed by Proxmark3 `wiegand_formats.c` (RFID Research Group / Iceman, commit `7e1e9959`, 2026-12-26). It also checks that every clone command recreates the frame it is shown with.
 
 ```bash
 cd tests && npm install && npm test
 ```
 
-`tests/gen-vectors.js` rebuilds `tests/vectors.json` when a local packer binary is available (`HARNESS=/path/to/harness node gen-vectors.js`). The committed vectors are what `npm test` uses, so the check does not need Proxmark sources.
+`tests/gen-vectors.js` rebuilds `tests/vectors.json` when a local packer binary is available (`HARNESS=/path/to/harness node gen-vectors.js`). `tests/harness.c` is that packer; its header says how to build it against a Proxmark3 checkout. The committed vectors are what `npm test` uses, so the check does not need Proxmark sources.
 
 ## License
 

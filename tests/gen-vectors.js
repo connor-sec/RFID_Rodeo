@@ -1,7 +1,7 @@
 /* Rebuild tests/vectors.json from a Proxmark packer binary.
    HARNESS=/path/to/harness node gen-vectors.js
-   The harness is a small driver around RfidResearchGroup/proxmark3
-   client/src/wiegand_formats.c HIDPack(..., preamble=false). */
+   harness.c is a small driver around RfidResearchGroup/proxmark3
+   client/src/wiegand_formats.c HIDPack(..., preamble=false); see its header to build it. */
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -68,6 +68,7 @@ function pack(name, fc, cn, il, oem) {
       let il = inf.flags[2] === '1' ? (inf.maxil & salt.il) : 0n;
       let oem = inf.flags[3] === '1' ? (inf.maxoem & salt.oem) : 0n;
       if (code === 'S12906b') { fc = 217n; il = 0n; oem = 0n; }
+      if (code === 'C37') oem = 40n; // the only OEM code Proxmark accepts
       if (inf.flags[0] === '1' && fc === 0n) fc = 1n;
       if (inf.flags[1] === '1' && cn === 0n) cn = 1n;
       if (inf.flags[2] === '1' && il === 0n) il = 1n;
@@ -89,8 +90,8 @@ function pack(name, fc, cn, il, oem) {
     }
   }
   const doc = {
-    proxmarkCommit: '0bf02faa49649e51e07896e42943beaf0a38e334',
-    proxmarkDate: '2026-11-16',
+    proxmarkCommit: '7e1e9959af954f0a335f27531309b53d1912ab69',
+    proxmarkDate: '2026-12-26',
     source: 'HIDPack from RfidResearchGroup/proxmark3 client/src/wiegand_formats.c, preamble false',
     cases
   };

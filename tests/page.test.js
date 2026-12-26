@@ -37,12 +37,12 @@ function valsFor(st, v) {
   const w = dom.window;
   const { F, specType, encode, decode, constrainVals } = w;
   check('page loads without script errors', errs.length === 0, errs.join('; '));
-  check('35 verified formats', F.filter((f) => f.status === 'verified').length === 35);
+  check('40 verified formats', F.filter((f) => f.status === 'verified').length === 40);
   const footer = w.document.querySelector('footer').textContent;
-  check('footer is v1.4', footer.includes('v1.4') && !footer.includes('v1.3'), footer.slice(0, 40));
+  check('footer is v1.5', footer.includes('v1.5') && !footer.includes('v1.4'), footer.slice(0, 40));
   check('no 48-bit H10302/H10304 stubs', !F.some((f) => /37BIT|HUGHES ID/.test(f.n)));
   const h10320 = F.find((f) => f.n.includes('H10320'));
-  check('H10320 is 37-bit reference', h10320 && h10320.b === 37 && h10320.status === 'reference');
+  check('H10320 is 37 bits and computed', h10320 && h10320.b === 37 && h10320.status === 'verified');
   const awid = F.find((f) => f.n === 'AWID RS2 34bit');
   check('AWID RS2 is 34 bits', awid && awid.b === 34 && specType(awid).total === 34);
   check('N10002 label', F.some((f) => f.n === 'HID 34bit - (N10002)'));
@@ -233,6 +233,78 @@ function valsFor(st, v) {
   doc.getElementById('id_hex').value = 'AB';
   doc.getElementById('id_go').click();
   check('identify rejects both bits and hex', /Both Bits and Hex are filled in/.test(doc.getElementById('id_out').textContent), doc.getElementById('id_out').textContent);
+
+  // The command must recreate the frame shown, whatever bits the payload holds.
+  const PM3 = Function('return ' + fs.readFileSync(PAGE, 'utf8').match(/var PM3=(\{.*?\});/)[1])();
+  const byCode = {};
+  Object.keys(PM3).forEach((n) => { byCode[PM3[n]] = F.find((f) => f.n === n); });
+  let seed = 1;
+  const bit = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed >> 16) & 1; };
+  const wrong = [];
+  let commands = 0;
+  [...sel.options].forEach((opt) => {
+    const f = F[+opt.value], st = specType(f), len = st.total - st.parities.length;
+    sel.value = opt.value;
+    sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+    for (let i = 0; i < 24; i++) {
+      const bits = Array.from({ length: st.total }, bit);
+      (st.fixed || []).forEach((fx) => { for (let k = 0; k < fx.len; k++) bits[fx.start + k] = (fx.val >> (fx.len - 1 - k)) & 1; });
+      const pos = st.parities.map((p) => p.pos);
+      doc.getElementById('fpx_pay').value = '';
+      doc.getElementById('fpx_paybin').value = bits.filter((_, k) => !pos.includes(k)).join('');
+      doc.getElementById('fpx_add').click();
+      const frame = binOf(doc.getElementById('fpx_addout').textContent);
+      if (frame.length !== st.total) { wrong.push(f.n + ': no frame'); return; }
+      const cmd = doc.getElementById('fpx_cmd').value;
+      if (st.total > 48) { if (cmd) wrong.push(f.n + ': command for over 48 bits'); continue; }
+      const raw = cmd.match(/--bin ([01]+)$/);
+      if (raw) { if (raw[1] !== frame) wrong.push(f.n + ': ' + cmd); commands++; continue; }
+      if (/^lf awid clone/.test(cmd)) { commands++; continue; }
+      const arg = (k) => (cmd.match(new RegExp(' ' + k + ' (\\S+)')) || [])[1] || '0';
+      const g = byCode[arg('-w')];
+      const v = constrainVals(g, valsFor(specType(g), { fc: arg('--fc'), cn: arg('--cn'), il: arg('-i'), oem: arg('--oem') }));
+      if (v.error || encode(specType(g), v.vals).join('') !== frame) wrong.push(f.n + ': ' + cmd + ' for ' + frame);
+      commands++;
+    }
+  });
+  check('every clone command recreates its frame (' + commands + ' payloads)', wrong.length === 0, wrong.slice(0, 5).join('\n  '));
+
+  function payload(part, bits) {
+    pick(part);
+    doc.getElementById('fpx_paybin').value = bits;
+    doc.getElementById('fpx_add').click();
+    return { out: doc.getElementById('fpx_addout').textContent, cmd: doc.getElementById('fpx_cmd').value, note: doc.getElementById('fpx_cmdnote').textContent };
+  }
+  const gp = payload('Grinnell', '0'.repeat(33));
+  check('Grinnell payload with another FC sends raw bits', /^lf hid clone --bin [01]{36}$/.test(gp.cmd) && /raw frame/.test(gp.note), gp.cmd);
+  const kp = payload('Keyscan', '0'.repeat(34));
+  check('Keyscan payload with OEM 0 sends raw bits', /^lf hid clone --bin [01]{36}$/.test(kp.cmd), kp.cmd);
+  const kf = payload('Kastle', '0'.repeat(30));
+  check('wrong fixed bits in a payload are refused', /bit 2 must be 1/.test(kf.out) && !/Wiegand binary/.test(kf.out), kf.out);
+  pick('Kastle');
+  doc.getElementById('fpx_fullbin').value = '0' + '0'.repeat(30) + '1';
+  doc.getElementById('fpx_strip').click();
+  check('wrong fixed bits in a frame are reported', /Fixed bits: FAIL/.test(doc.getElementById('fpx_stripout').textContent));
+
+  const c48 = add('48bit Corporate', { co: '1', card: '1' });
+  check('48-bit command warns about older clients', c48.cmd === 'lf hid clone -w C1k48s --fc 1 --cn 1' && /22 December 2026/.test(c48.note), c48.note);
+  const n2 = add('N10002', { fc: '150', card: '1' });
+  check('N10002 ends in even parity', binOf(n2.out).endsWith('00000000000000011'), n2.out);
+  const bcd = add('H10320', { card: '100000000' });
+  check('H10320 refuses more than 8 digits', /exceeds 8-digit max \(99999999\)/.test(bcd.out), bcd.out);
+
+  const hexIn = doc.getElementById('cv_hex');
+  hexIn.value = '00FF';
+  hexIn.dispatchEvent(new w.Event('input'));
+  check('converter keeps leading zeros', doc.getElementById('cv_bin').value === '0000000011111111' && doc.getElementById('cv_mod').value === 'ccvv', doc.getElementById('cv_mod').value);
+
+  doc.getElementById('f' + i26 + '_hex').value = '';
+  doc.getElementById('f' + i26 + '_fc').value = '1';
+  doc.getElementById('f' + i26 + '_cn').value = '3';
+  doc.getElementById('f' + i26 + '_out').textContent = '';
+  doc.getElementById('f' + i26 + '_cn').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  const enter = doc.getElementById('f' + i26 + '_out').textContent;
+  check('Enter runs the calculator, and hex keeps its width', /^Hex: [0-9A-F]{7}$/m.test(enter), enter);
 
   dom.window.close();
   console.log('\n' + vectors.cases.length + ' Proxmark frames, ' + (failures.length ? failures.length + ' failed' : 'all checks passed'));
