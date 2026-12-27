@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const VERSION = 'v1.5';
+const VERSION = 'v1.6';
 // Run in this order; later files use what earlier ones define.
 const SCRIPTS = ['bits.js', 'formats.js', 'calculator.js', 'converter.js', 'parity-tool.js', 'dialog.js', 'identify.js'];
 

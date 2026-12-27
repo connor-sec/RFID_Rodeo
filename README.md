@@ -16,7 +16,7 @@ Maintained by [@connor-sec](https://github.com/connor-sec).
 
 ## Usage
 
-Open `rfid-rodeo.html` (v1.5) in any modern browser. That's it — no install, no server.
+Open `rfid-rodeo.html` (v1.6) in any modern browser. That's it — no install, no server.
 
 The page carries a Content Security Policy that makes the browser enforce the offline promise: it refuses every network request the page could make, and runs only the scripts the page was built with. The one link in the footer still opens GitHub if you click it.
 
@@ -94,7 +94,7 @@ node build.mjs
 
 In `formats.json`, `layout` lists the segments of the frame in order with their widths. In `fields`, `fixed`, `computed` and `parity`, bit positions count from 0. Formats shown only for reference have a `table`, whose positions count from 1: `"2:1-14"` writes 1 to 14 starting at bit 2, and `"1:*"` marks a parity bit.
 
-To release, change `VERSION` in `build.mjs`, rebuild, update the version in the docs and in `tests/page.test.js`, and push a matching tag such as `v1.6`. GitHub then tests the page, builds the Flipper app, and drafts a release with both files and their checksums.
+To release, change `VERSION` in `build.mjs`, rebuild, update the version in the docs and in `tests/page.test.js`, and push a matching tag such as `v1.7`. GitHub then tests the page, builds the Flipper app, and drafts a release with both files and their checksums.
 
 ## Tests
 

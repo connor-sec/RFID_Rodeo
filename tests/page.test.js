@@ -51,7 +51,7 @@ function valsFor(st, v) {
     ![...w.document.querySelectorAll('*')].some((e) => [...e.attributes].some((a) => /^on/i.test(a.name))));
 
   const footer = w.document.querySelector('footer').textContent;
-  check('footer is v1.5', footer.includes('v1.5') && !footer.includes('v1.4'), footer.slice(0, 40));
+  check('footer is v1.6', footer.includes('v1.6') && !footer.includes('v1.5'), footer.slice(0, 40));
   check('no 48-bit H10302/H10304 stubs', !F.some((f) => /37BIT|HUGHES ID/.test(f.n)));
   const h10320 = F.find((f) => f.n.includes('H10320'));
   check('H10320 is 37 bits and computed', h10320 && h10320.b === 37 && h10320.status === 'verified');
