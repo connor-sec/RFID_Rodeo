@@ -1,0 +1,751 @@
+[
+  {
+    "name": "CASI F/2F 12 Digit Magstripe", "bits": 12, "status": "documented",
+    "layout": [["card",12]]
+  },
+  {
+    "name": "Midas", "bits": 13, "status": "documented",
+    "layout": [["site",6], ["card",4], ["?",3]]
+  },
+  {
+    "name": "Tecom Swipe", "bits": 15, "status": "documented",
+    "layout": [["site",6], ["card",6], ["?",3]]
+  },
+  {
+    "name": "Standard 26bit - (H10301)", "bits": 26, "status": "verified",
+    "proxmark": "H10301",
+    "layout": [["E",1], ["fc",8], ["cn",16], ["O",1]]
+  },
+  {
+    "name": "Indala 26bit", "bits": 26, "status": "verified",
+    "proxmark": "ind26",
+    "layout": [["E",1], ["fc",12], ["card",12], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 12 },
+      { "name": "card", "start": 13, "len": 12 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-12" },
+      { "bit": 25, "type": "odd", "cover": "13-24" }
+    ]
+  },
+  {
+    "name": "Tecom 26bit", "bits": 26, "status": "verified",
+    "proxmark": "Tecom26",
+    "note": "The same layout as H10301, seen on Tecom Hitag 2 cards.",
+    "layout": [["E",1], ["fc",8], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 8 },
+      { "name": "card", "start": 9, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-12" },
+      { "bit": 25, "type": "odd", "cover": "13-24" }
+    ]
+  },
+  {
+    "name": "Indala 27bit", "bits": 27, "status": "verified",
+    "layout": [["fc",13], ["card",14]],
+    "fields": [
+      { "name": "fc", "start": 0, "len": 13 },
+      { "name": "card", "start": 13, "len": 14 }
+    ]
+  },
+  {
+    "name": "Indala ASC 27bit", "bits": 27, "status": "documented",
+    "note": "Facility and card bits are scrambled across the frame (Proxmark indasc27), not packed as two linear fields.",
+    "fields": [
+      { "name": "fc", "len": 13, "bits": [9, 4, 6, 5, 0, 7, 19, 8, 10, 16, 24, 12, 22] },
+      { "name": "card", "len": 14, "bits": [26, 1, 3, 15, 14, 17, 20, 13, 25, 2, 18, 21, 11, 23] }
+    ]
+  },
+  {
+    "name": "Tecom", "bits": 27, "status": "documented",
+    "note": "An 11-bit facility code and a 16-bit card number are scrambled across the frame (Proxmark Tecom27).",
+    "fields": [
+      { "name": "fc", "len": 11, "bits": [15, 19, 24, 23, 22, 18, 6, 10, 14, 3, 2] },
+      { "name": "card", "len": 16, "bits": [0, 1, 13, 12, 9, 26, 20, 16, 17, 21, 25, 7, 8, 11, 4, 5] }
+    ]
+  },
+  {
+    "name": "2804 Wiegand", "bits": 28, "status": "verified",
+    "proxmark": "2804W",
+    "layout": [["E",1], ["?",1], ["O",1], ["?",1], ["fc",8], ["card",15], ["O2",1]],
+    "fields": [
+      { "name": "fc", "start": 4, "len": 8 },
+      { "name": "card", "start": 12, "len": 15 }
+    ],
+    "parity": [
+      { "bit": 2, "type": "odd", "cover": "4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26" },
+      { "bit": 0, "type": "even", "cover": "1-13" },
+      { "bit": 27, "type": "odd", "cover": "0-26" }
+    ]
+  },
+  {
+    "name": "Indala 29bit", "bits": 29, "status": "verified",
+    "layout": [["fc",13], ["card",16]],
+    "fields": [
+      { "name": "fc", "start": 0, "len": 13 },
+      { "name": "card", "start": 13, "len": 16 }
+    ]
+  },
+  {
+    "name": "ATS Wiegand 30bit", "bits": 30, "status": "verified",
+    "proxmark": "ATSW30",
+    "layout": [["E",1], ["fc",12], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 12 },
+      { "name": "card", "start": 13, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-12" },
+      { "bit": 29, "type": "odd", "cover": "13-28" }
+    ]
+  },
+  {
+    "name": "HID ADT 31bit", "bits": 31, "status": "documented",
+    "proxmark": "ADT31",
+    "note": "Facility code starts at bit 2 (1-based). Bit 1 and the last three bits are unused (Proxmark ADT31).",
+    "layout": [["?",1], ["fc",4], ["card",23], ["?",3]]
+  },
+  {
+    "name": "ATS Wiegand 32bit", "bits": 32, "status": "documented",
+    "layout": [["E",1], ["site",13], ["card",17], ["O",1]]
+  },
+  {
+    "name": "Indala/Kantech KSF", "bits": 32, "status": "verified",
+    "layout": [["?",7], ["fc",8], ["card",16], ["?",1]],
+    "fields": [
+      { "name": "fc", "start": 7, "len": 8 },
+      { "name": "card", "start": 15, "len": 16 }
+    ]
+  },
+  {
+    "name": "K32", "bits": 32, "status": "documented",
+    "layout": [["E",1], ["site",8], ["card",16], ["issue",6], ["O",1]]
+  },
+  {
+    "name": "Wiegand 32bit", "bits": 32, "status": "verified",
+    "proxmark": "wie32",
+    "layout": [["?",4], ["fc",12], ["card",16]],
+    "fields": [
+      { "name": "fc", "start": 4, "len": 12 },
+      { "name": "card", "start": 16, "len": 16 }
+    ]
+  },
+  {
+    "name": "HID 32bit Hewlett-Packard", "bits": 32, "status": "documented",
+    "proxmark": "hpp32",
+    "note": "Facility code starts at bit 2 (1-based) and is 12 bits, followed by an 18-bit card number. Bit 1 and bit 32 are unused (Proxmark HPP32).",
+    "layout": [["?",1], ["fc",12], ["card",18], ["?",1]]
+  },
+  {
+    "name": "HID Check Point 32bit", "bits": 32, "status": "verified",
+    "proxmark": "hcp32",
+    "layout": [["?",1], ["card",24], ["?",7]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 24 }
+    ]
+  },
+  {
+    "name": "4byte CSN 32bit", "bits": 32, "status": "documented",
+    "csn": 32,
+    "layout": [["csn",32]]
+  },
+  {
+    "name": "32-B", "bits": 32, "status": "documented",
+    "layout": [["E",1], ["fc",14], ["card",16], ["O",1]]
+  },
+  {
+    "name": "Kastle", "bits": 32, "status": "verified",
+    "proxmark": "Kastle",
+    "layout": [["E",1], ["?",1], ["issue",5], ["fc",8], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "issue", "start": 2, "len": 5 },
+      { "name": "fc", "start": 7, "len": 8 },
+      { "name": "card", "start": 15, "len": 16 }
+    ],
+    "fixed": [
+      { "val": 1, "start": 1, "len": 1 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-16" },
+      { "bit": 31, "type": "odd", "cover": "14-30" }
+    ]
+  },
+  {
+    "name": "Indala 33bit (DSX)", "bits": 33, "status": "documented",
+    "layout": [["site",7], ["card",24], ["?",2]]
+  },
+  {
+    "name": "HID 33bit - (D10202)", "bits": 33, "status": "verified",
+    "proxmark": "D10202",
+    "layout": [["E",1], ["fc",7], ["card",24], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 7 },
+      { "name": "card", "start": 8, "len": 24 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-16" },
+      { "bit": 32, "type": "odd", "cover": "16-31" }
+    ]
+  },
+  {
+    "name": "RS2-HID F/C 3 33bit - (R901592C)", "bits": 33, "status": "documented",
+    "layout": [["E",1], ["site",2], ["card",27], ["?",2], ["O",1]]
+  },
+  {
+    "name": "HID Standard 34bit - (H10306)", "bits": 34, "status": "verified",
+    "proxmark": "H10306",
+    "layout": [["E",1], ["site",16], ["card",16], ["O",1]]
+  },
+  {
+    "name": "Indala 34bit Optus", "bits": 34, "status": "verified",
+    "layout": [["?",1], ["card",16], ["?",5], ["fc",11], ["?",1]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 16 },
+      { "name": "fc", "start": 22, "len": 11 }
+    ]
+  },
+  {
+    "name": "Cardkey Smartpass", "bits": 34, "status": "verified",
+    "proxmark": "SMP34",
+    "layout": [["?",1], ["fc",13], ["issue",3], ["card",16], ["?",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 13 },
+      { "name": "issue", "start": 14, "len": 3 },
+      { "name": "card", "start": 17, "len": 16 }
+    ]
+  },
+  {
+    "name": "HID 34bit - (N10002)", "bits": 34, "status": "verified",
+    "proxmark": "N10002",
+    "note": "Both parity bits are even. Proxmark used odd for the last bit until 19 December 2026, when factory-programmed cards showed it is even. Older Proxmark clients still use odd.",
+    "layout": [["E",1], ["fc",16], ["card",16], ["E2",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 16 },
+      { "name": "card", "start": 17, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-16" },
+      { "bit": 33, "type": "even", "cover": "17-32" }
+    ]
+  },
+  {
+    "name": "BQT 34bit", "bits": 34, "status": "verified",
+    "proxmark": "bqt34",
+    "layout": [["E",1], ["fc",8], ["card",24], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 8 },
+      { "name": "card", "start": 9, "len": 24 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-16" },
+      { "bit": 33, "type": "odd", "cover": "17-32" }
+    ]
+  },
+  {
+    "name": "AWID RS2 34bit", "bits": 34, "status": "documented",
+    "layout": [["E",1], ["fc",8], ["card",24], ["O",1]]
+  },
+  {
+    "name": "HID 35bit Corporate 1000", "bits": 35, "status": "verified",
+    "proxmark": "C1k35s",
+    "layout": [["O",1], ["E",1], ["co",12], ["card",20], ["O2",1]],
+    "fields": [
+      { "name": "co", "start": 2, "len": 12 },
+      { "name": "card", "start": 14, "len": 20 }
+    ],
+    "parity": [
+      { "bit": 1, "type": "even", "cover": "2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 27, 29, 30, 32, 33" },
+      { "bit": 34, "type": "odd", "cover": "1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32" },
+      { "bit": 0, "type": "odd", "cover": "1-34" }
+    ]
+  },
+  {
+    "name": "HID 36bit Siemens", "bits": 36, "status": "verified",
+    "proxmark": "Sie36",
+    "layout": [["O",1], ["fc",18], ["card",16], ["E",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 18 },
+      { "name": "card", "start": 19, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "odd", "cover": "1, 3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19, 21, 22, 24, 25, 27, 28, 30, 31, 33, 34" },
+      { "bit": 35, "type": "even", "cover": "1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34" }
+    ]
+  },
+  {
+    "name": "Chubb 36bit", "bits": 36, "status": "documented",
+    "layout": [["site",14], ["card",16], ["?",6]]
+  },
+  {
+    "name": "HID 36bit Inner Range", "bits": 36, "status": "documented",
+    "layout": [["site",12], ["card",16], ["?",8]]
+  },
+  {
+    "name": "HID Simplex 36bit", "bits": 36, "status": "verified",
+    "proxmark": "S12906",
+    "layout": [["O",1], ["fc",8], ["issue",2], ["card",24], ["O2",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 8 },
+      { "name": "issue", "start": 9, "len": 2 },
+      { "name": "card", "start": 11, "len": 24 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "odd", "cover": "1-17" },
+      { "bit": 35, "type": "odd", "cover": "17-34" }
+    ]
+  },
+  {
+    "name": "36bit test", "bits": 36, "status": "documented",
+    "layout": [["E",1], ["site",18], ["card",16], ["O",1]]
+  },
+  {
+    "name": "Keyscan C15001 36bit", "bits": 36, "status": "verified",
+    "proxmark": "C15001",
+    "note": "Proxmark C15001 stores OEM 0 as 900. A blank or zero OEM is encoded as 900, and the clone command includes --oem 900.",
+    "layout": [["E",1], ["oem",10], ["fc",8], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "oem", "start": 1, "len": 10 },
+      { "name": "fc", "start": 11, "len": 8 },
+      { "name": "card", "start": 19, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-17" },
+      { "bit": 35, "type": "odd", "cover": "18-34" }
+    ]
+  },
+  {
+    "name": "HID Simplex Grinnell 36bit", "bits": 36, "status": "verified",
+    "proxmark": "S12906b",
+    "note": "Proxmark S12906b accepts facility code 217 only and rejects every other facility code.",
+    "layout": [["O",1], ["fc",8], ["E",1], ["E2",1], ["card",24], ["?",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 8 },
+      { "name": "card", "start": 11, "len": 24 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "odd", "cover": "1, 2, 4, 5, 7, 8, 12, 13, 15, 16, 18, 19, 21, 22, 24, 25, 27, 28, 30, 31, 33, 34" },
+      { "bit": 9, "type": "even", "cover": "2, 3, 5, 6, 8, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34, 35" },
+      { "bit": 10, "type": "even", "cover": "1, 3, 4, 6, 7, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 27, 29, 30, 32, 33, 35" }
+    ]
+  },
+  {
+    "name": "HID Clock & Data - (H10320)", "bits": 37, "status": "verified",
+    "proxmark": "H10320",
+    "note": "The card number is eight BCD digits (0–99999999), four bits per digit. The first bit is fixed at 1 and the last four bits are column parity.",
+    "layout": [["one",1], ["card",32], ["E",1], ["O",1], ["E2",1], ["E",1]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 32, "bcd": true }
+    ],
+    "fixed": [
+      { "val": 1, "start": 0, "len": 1 }
+    ],
+    "parity": [
+      { "bit": 33, "type": "even", "cover": "1, 5, 9, 13, 17, 21, 25, 29" },
+      { "bit": 34, "type": "odd", "cover": "2, 6, 10, 14, 18, 22, 26, 30" },
+      { "bit": 35, "type": "even", "cover": "3, 7, 11, 15, 19, 23, 27, 31" },
+      { "bit": 36, "type": "even", "cover": "4, 8, 12, 16, 20, 24, 28, 32" }
+    ]
+  },
+  {
+    "name": "HID Farpointe 37bit with Site Code - (H10304)", "bits": 37, "status": "verified",
+    "proxmark": "H10304",
+    "layout": [["E",1], ["fc",16], ["card",19], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 16 },
+      { "name": "card", "start": 17, "len": 19 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 36, "type": "odd", "cover": "18-35" }
+    ]
+  },
+  {
+    "name": "HID 37 Bit (H10302)", "bits": 37, "status": "verified",
+    "proxmark": "H10302",
+    "layout": [["E",1], ["card",35], ["O",1]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 35 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 36, "type": "odd", "cover": "18-35" }
+    ]
+  },
+  {
+    "name": "HID generic 37bit", "bits": 37, "status": "verified",
+    "proxmark": "HGen37",
+    "layout": [["E",1], ["?",1], ["O",1], ["E2",1], ["card",32], ["one",1]],
+    "fields": [
+      { "name": "card", "start": 4, "len": 32 }
+    ],
+    "fixed": [
+      { "val": 1, "start": 36, "len": 1 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "4, 8, 12, 16, 20, 24, 28, 32" },
+      { "bit": 2, "type": "odd", "cover": "6, 10, 14, 18, 22, 26, 30, 34" },
+      { "bit": 3, "type": "even", "cover": "7, 11, 15, 19, 23, 27, 31, 35" }
+    ]
+  },
+  {
+    "name": "PointGuard MDI 37bit", "bits": 37, "status": "verified",
+    "proxmark": "MDI37",
+    "layout": [["E",1], ["?",2], ["fc",4], ["card",29], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 3, "len": 4 },
+      { "name": "card", "start": 7, "len": 29 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 36, "type": "odd", "cover": "18-35" }
+    ]
+  },
+  {
+    "name": "HID P10004 37bit", "bits": 37, "status": "verified",
+    "proxmark": "P10004",
+    "layout": [["?",1], ["fc",13], ["card",18], ["?",5]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 13 },
+      { "name": "card", "start": 14, "len": 18 }
+    ]
+  },
+  {
+    "name": "Cansec C37 37bit", "bits": 37, "status": "verified",
+    "proxmark": "C37",
+    "note": "Bits 2–8 are fixed at 40 (the OEM code Proxmark requires).",
+    "layout": [["E",1], ["one",7], ["fc",12], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 8, "len": 12 },
+      { "name": "card", "start": 20, "len": 16 }
+    ],
+    "fixed": [
+      { "val": 40, "start": 1, "len": 7 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 36, "type": "odd", "cover": "18-35" }
+    ]
+  },
+  {
+    "name": "BQT 38bit", "bits": 38, "status": "verified",
+    "proxmark": "bqt38",
+    "layout": [["E",1], ["card",19], ["issue",4], ["fc",13], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 24, "len": 13 },
+      { "name": "card", "start": 1, "len": 19 },
+      { "name": "issue", "start": 20, "len": 4 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 37, "type": "odd", "cover": "19-36" }
+    ]
+  },
+  {
+    "name": "ISCS 38bit", "bits": 38, "status": "verified",
+    "proxmark": "ISCS",
+    "layout": [["E",1], ["oem",4], ["fc",10], ["card",22], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 5, "len": 10 },
+      { "name": "card", "start": 15, "len": 22 },
+      { "name": "oem", "start": 1, "len": 4 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 37, "type": "odd", "cover": "19-36" }
+    ]
+  },
+  {
+    "name": "Pyramid Wiegand Format", "bits": 39, "status": "verified",
+    "proxmark": "pw39",
+    "layout": [["E",1], ["fc",17], ["card",20], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 17 },
+      { "name": "card", "start": 18, "len": 20 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 38, "type": "odd", "cover": "19-37" }
+    ]
+  },
+  {
+    "name": "HID 40bit Honeywell - (P10001)", "bits": 40, "status": "documented",
+    "proxmark": "P10001",
+    "note": "Leading nibble is fixed at 0xF. The last byte is the XOR of the four preceding bytes (Proxmark P10001), computed rather than entered.",
+    "layout": [["one",4], ["fc",12], ["card",16], ["xor",8]],
+    "fields": [
+      { "name": "fc", "start": 4, "len": 12 },
+      { "name": "card", "start": 16, "len": 16 }
+    ],
+    "fixed": [
+      { "val": 15, "start": 0, "len": 4 }
+    ],
+    "computed": [
+      { "name": "xor", "start": 32, "len": 8, "xorRanges": [[0, 8],[8, 8],[16, 8],[24, 8]] }
+    ]
+  },
+  {
+    "name": "Casi-Rusco 40bit", "bits": 40, "status": "verified",
+    "proxmark": "Casi40",
+    "layout": [["?",1], ["card",38], ["?",1]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 38 }
+    ]
+  },
+  {
+    "name": "XceedID RS2 40bit", "bits": 40, "status": "documented",
+    "layout": [["E",1], ["site",10], ["card",28], ["O",1]]
+  },
+  {
+    "name": "Verkada 40bit", "bits": 40, "status": "verified",
+    "proxmark": "Verkada40",
+    "layout": [["E",1], ["fc",10], ["card",28], ["E2",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 10 },
+      { "name": "card", "start": 11, "len": 28 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-10" },
+      { "bit": 39, "type": "even", "cover": "11-38" }
+    ]
+  },
+  {
+    "name": "Bundy TimeClock 40bit", "bits": 40, "status": "verified",
+    "proxmark": "BC40",
+    "layout": [["oem",7], ["fc",12], ["card",19], ["?",1], ["O",1]],
+    "fields": [
+      { "name": "oem", "start": 0, "len": 7 },
+      { "name": "fc", "start": 7, "len": 12 },
+      { "name": "card", "start": 19, "len": 19 }
+    ],
+    "parity": [
+      { "bit": 39, "type": "odd", "cover": "19-37" }
+    ]
+  },
+  {
+    "name": "Lenel", "bits": 42, "status": "documented",
+    "layout": [["E",1], ["site",14], ["card",12], ["O",1], ["?",14]]
+  },
+  {
+    "name": "DEF CON RFCTF 42bit", "bits": 42, "status": "verified",
+    "proxmark": "Defcon32",
+    "note": "Made for the DEF CON RF CTF (Proxmark Defcon32). Each parity bit covers every other bit of its half.",
+    "layout": [["E",1], ["fc",16], ["issue",4], ["card",20], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 16 },
+      { "name": "issue", "start": 17, "len": 4 },
+      { "name": "card", "start": 21, "len": 20 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "2, 4, 6, 8, 10, 12, 14, 16, 18, 20" },
+      { "bit": 41, "type": "odd", "cover": "21, 23, 25, 27, 29, 31, 33, 35, 37, 39" }
+    ]
+  },
+  {
+    "name": "DCAC", "bits": 46, "status": "documented",
+    "layout": [["site",14], ["card",24], ["?",8]]
+  },
+  {
+    "name": "HID H800002 46bit", "bits": 46, "status": "verified",
+    "proxmark": "H800002",
+    "layout": [["E",1], ["fc",14], ["card",30], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 14 },
+      { "name": "card", "start": 15, "len": 30 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-44" },
+      { "bit": 45, "type": "odd", "cover": "1-44" }
+    ]
+  },
+  {
+    "name": "HID 48bit Corporate 1000 - (H2004064)", "bits": 48, "status": "verified",
+    "proxmark": "C1k48s",
+    "layout": [["O",1], ["E",1], ["co",22], ["card",23], ["O2",1]],
+    "fields": [
+      { "name": "co", "start": 2, "len": 22 },
+      { "name": "card", "start": 24, "len": 23 }
+    ],
+    "parity": [
+      { "bit": 1, "type": "even", "cover": "3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19, 21, 22, 24, 25, 27, 28, 30, 31, 33, 34, 36, 37, 39, 40, 42, 43, 45, 46" },
+      { "bit": 47, "type": "odd", "cover": "2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 27, 29, 30, 32, 33, 35, 36, 38, 39, 41, 42, 44, 45" },
+      { "bit": 0, "type": "odd", "cover": "1-47" }
+    ]
+  },
+  {
+    "name": "WatchNET 55bit", "bits": 55, "status": "verified",
+    "proxmark": "WN55",
+    "layout": [["E",1], ["fc",21], ["card",32], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 21 },
+      { "name": "card", "start": 22, "len": 32 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-27" },
+      { "bit": 54, "type": "odd", "cover": "27-53" }
+    ]
+  },
+  {
+    "name": "Inner Range SIFER 56bit - (I941747A)", "bits": 56, "status": "documented",
+    "proxmark": "IR56",
+    "layout": [["site",24], ["card",32]]
+  },
+  {
+    "name": "7byte CSN 56bit", "bits": 56, "status": "documented",
+    "csn": 56,
+    "layout": [["csn",56]]
+  },
+  {
+    "name": "iCLASS truncated CSN 56bit", "bits": 56, "status": "documented",
+    "csn": 56,
+    "layout": [["csn",56]]
+  },
+  {
+    "name": "Avigilon 56bit", "bits": 56, "status": "verified",
+    "proxmark": "Avig56",
+    "layout": [["E",1], ["fc",20], ["card",34], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 20 },
+      { "name": "card", "start": 21, "len": 34 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-27" },
+      { "bit": 55, "type": "odd", "cover": "28-54" }
+    ]
+  },
+  {
+    "name": "TWIC / CAC Wiegand 58 bit format", "bits": 58, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "2:1-14" },
+      { "color": "oem", "label": "System Code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Credential Code:", "cells": "30:1-20" },
+      { "color": "issue", "label": "Credential Series:", "cells": "50:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "54:1-4" },
+      { "color": "even", "label": "Even Parity:", "cells": "1:* 2:1-28" },
+      { "color": "odd", "label": "Odd Parity:", "cells": "30:1-28 58:*" }
+    ]
+  },
+  {
+    "name": "8byte iCLASS CSN 64bit", "bits": 64, "status": "documented",
+    "csn": 64,
+    "layout": [["csn",64]]
+  },
+  {
+    "name": "TWIC / CAC WIEGAND 64-BIT FORMAT (BCD)", "bits": 64, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "1:1-16" },
+      { "color": "oem", "label": "System Code:", "cells": "17:1-16" },
+      { "color": "card", "label": "Credential Code:", "cells": "33:1-24" },
+      { "color": "issue", "label": "Credential Series:", "cells": "57:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "61:1-4" }
+    ]
+  },
+  {
+    "name": "TWIC / CAC WIEGAND 56-BIT FORMAT(WITHOUT PARITY) WITH TRANSACTION STATUS MESSAGES (TOTAL OF 64 BITS)", "bits": 64, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "1:1-14" },
+      { "color": "oem", "label": "System Code:", "cells": "15:1-14" },
+      { "color": "card", "label": "Credential Code:", "cells": "29:1-20" },
+      { "color": "issue", "label": "Credential Series:", "cells": "49:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "53:1-4" },
+      { "color": "status", "label": "Transaction Status Messages:", "cells": "58:1-7" }
+    ]
+  },
+  {
+    "name": "75bit PIV", "bits": 75, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" },
+      { "color": "site", "label": "Agency code:", "cells": "2:1-14" },
+      { "color": "exp", "label": "Expiration date:", "cells": "50:1-25" },
+      { "color": "even", "label": "Even Parity:", "cells": "1:* 2:1-37" },
+      { "color": "odd", "label": "Odd Parity:", "cells": "39:1-36 75:*" }
+    ]
+  },
+  {
+    "name": "pivClass 75bit", "bits": 75, "status": "reference",
+    "table": [
+      { "color": "card", "label": "Card number:", "cells": "2:1-48" }
+    ]
+  },
+  {
+    "name": "10byte CSN 80bit", "bits": 80, "status": "documented",
+    "csn": 80,
+    "layout": [["csn",80]]
+  },
+  {
+    "name": "TWIC / CAC Wiegand 83-bit format", "bits": 83, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "2:1-14" },
+      { "color": "oem", "label": "System Code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Credential Code:", "cells": "30:1-20" },
+      { "color": "issue", "label": "Credential Series:", "cells": "50:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "54:1-4" },
+      { "color": "exp", "label": "Expiration Date:", "cells": "58:1-25" },
+      { "color": "even", "label": "Even Parity:", "cells": "1:* 2:1-40" },
+      { "color": "odd", "label": "Odd Parity:", "cells": "42:1-41 83:*" }
+    ]
+  },
+  {
+    "name": "TWIC / CAC WIEGAND 83-BIT FORMAT WITH TRANSACTION STATUS MESSAGES (TOTAL OF 91 BITS)", "bits": 91, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "2:1-14" },
+      { "color": "oem", "label": "System Code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Credential Code:", "cells": "30:1-20" },
+      { "color": "issue", "label": "Credential Series:", "cells": "50:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "54:1-4" },
+      { "color": "exp", "label": "Expiration Date:", "cells": "58:1-25" },
+      { "color": "status", "label": "Transaction Status Messages:", "cells": "83:1-8" }
+    ]
+  },
+  {
+    "name": "107BIT: 75BIT PIV + 32BIT HMAC", "bits": 107, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" },
+      { "color": "site", "label": "Agency code:", "cells": "2:1-14" },
+      { "color": "exp", "label": "Expiration date:", "cells": "50:1-25" },
+      { "color": "even", "label": "Even Parity:", "cells": "1:* 2:1-37" },
+      { "color": "odd", "label": "Odd Parity:", "cells": "39:1-36 75:*" }
+    ]
+  },
+  {
+    "name": "PIV-I 128BIT", "bits": 128, "status": "reference",
+    "table": [
+      { "color": "csn", "label": "Cardholder ID:", "cells": "1:1-128" }
+    ]
+  },
+  {
+    "name": "PIV 200bit FASC-N", "bits": 200, "status": "reference"
+  },
+  {
+    "name": "PIV 200BIT", "bits": 200, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "31:1-20" },
+      { "color": "card", "label": "Card number:", "cells": "56:1-30" }
+    ]
+  },
+  {
+    "name": "200BIT FASC-N WITH EMBEDDED HMAC", "bits": 200, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "31:20-1" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" }
+    ]
+  },
+  {
+    "name": "200BIT FASC-N WITH EMBEDDED EXP", "bits": 200, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "31:20-1" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" }
+    ]
+  },
+  {
+    "name": "245BIT FASC-N WITH APPENDED EXP", "bits": 245, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "31:20-1" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" }
+    ]
+  }
+]

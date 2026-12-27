@@ -1,5 +1,8 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RFID Rodeo v1.5</title>
+<!-- Built from src/ by build.mjs. Edit those files, not this one. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z0qWTFLzeRkRnOyn7cEvYsExwhADGbYUBD99dkjq/u4=' 'sha256-AZD7c447SNGM/1aYrFoMux6EoGv/V2Vd1HocyVBBxuE=' 'sha256-j9KGL5ZBaNFtzp9Mzn2X+yqw9qbPvUsmC4TtA7c2PV0=' 'sha256-0u4Dbq46zGd4DmZVDfDJluV1qUV1n99F6ilGsHgnPt0=' 'sha256-gwDJLcnWpGsaMrWdjN09IAKf91D5nsWL7hY92TKty78=' 'sha256-CmpwfcSMT8OaduJ5u86HRalE0R7wDqYGaE0VT9GJTOw=' 'sha256-KVbeaJi8t2ZtPBaK2xmjy9e8yB795uh2JYiZBgfy4cQ=' 'sha256-T7j79v1sGHvF4SgB+GCHfO1uhUPFhvAD+VwyfjX6Spg='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>RFID Rodeo v1.5</title>
 <style>
 *{box-sizing:border-box;}
 body{font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:15px;color:#1a1a2e;background:#fff;margin:0;line-height:1.5;}
@@ -227,6 +230,759 @@ tr.sc-other td:not(.e){background:#95a5a6;}
 </div>
 <footer>RFID Rodeo — v1.5. Verified field layouts and parity are transcribed from the Proxmark3 client reference (RFID Research Group / Iceman fork): <a href="https://github.com/RfidResearchGroup/proxmark3/blob/master/client/src/wiegand_formats.c">wiegand_formats.c</a>. Community sources credited there include cardinfo.barkweb.com.au and proxclone.com. Independent educational tool — not affiliated with or endorsed by any vendor or project. <a href="#" id="showDisclaimer">View disclaimer &amp; credits</a></footer>
 <script>
+var FORMATS=[
+  {
+    "name": "CASI F/2F 12 Digit Magstripe", "bits": 12, "status": "documented",
+    "layout": [["card",12]]
+  },
+  {
+    "name": "Midas", "bits": 13, "status": "documented",
+    "layout": [["site",6], ["card",4], ["?",3]]
+  },
+  {
+    "name": "Tecom Swipe", "bits": 15, "status": "documented",
+    "layout": [["site",6], ["card",6], ["?",3]]
+  },
+  {
+    "name": "Standard 26bit - (H10301)", "bits": 26, "status": "verified",
+    "proxmark": "H10301",
+    "layout": [["E",1], ["fc",8], ["cn",16], ["O",1]]
+  },
+  {
+    "name": "Indala 26bit", "bits": 26, "status": "verified",
+    "proxmark": "ind26",
+    "layout": [["E",1], ["fc",12], ["card",12], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 12 },
+      { "name": "card", "start": 13, "len": 12 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-12" },
+      { "bit": 25, "type": "odd", "cover": "13-24" }
+    ]
+  },
+  {
+    "name": "Tecom 26bit", "bits": 26, "status": "verified",
+    "proxmark": "Tecom26",
+    "note": "The same layout as H10301, seen on Tecom Hitag 2 cards.",
+    "layout": [["E",1], ["fc",8], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 8 },
+      { "name": "card", "start": 9, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-12" },
+      { "bit": 25, "type": "odd", "cover": "13-24" }
+    ]
+  },
+  {
+    "name": "Indala 27bit", "bits": 27, "status": "verified",
+    "layout": [["fc",13], ["card",14]],
+    "fields": [
+      { "name": "fc", "start": 0, "len": 13 },
+      { "name": "card", "start": 13, "len": 14 }
+    ]
+  },
+  {
+    "name": "Indala ASC 27bit", "bits": 27, "status": "documented",
+    "note": "Facility and card bits are scrambled across the frame (Proxmark indasc27), not packed as two linear fields.",
+    "fields": [
+      { "name": "fc", "len": 13, "bits": [9, 4, 6, 5, 0, 7, 19, 8, 10, 16, 24, 12, 22] },
+      { "name": "card", "len": 14, "bits": [26, 1, 3, 15, 14, 17, 20, 13, 25, 2, 18, 21, 11, 23] }
+    ]
+  },
+  {
+    "name": "Tecom", "bits": 27, "status": "documented",
+    "note": "An 11-bit facility code and a 16-bit card number are scrambled across the frame (Proxmark Tecom27).",
+    "fields": [
+      { "name": "fc", "len": 11, "bits": [15, 19, 24, 23, 22, 18, 6, 10, 14, 3, 2] },
+      { "name": "card", "len": 16, "bits": [0, 1, 13, 12, 9, 26, 20, 16, 17, 21, 25, 7, 8, 11, 4, 5] }
+    ]
+  },
+  {
+    "name": "2804 Wiegand", "bits": 28, "status": "verified",
+    "proxmark": "2804W",
+    "layout": [["E",1], ["?",1], ["O",1], ["?",1], ["fc",8], ["card",15], ["O2",1]],
+    "fields": [
+      { "name": "fc", "start": 4, "len": 8 },
+      { "name": "card", "start": 12, "len": 15 }
+    ],
+    "parity": [
+      { "bit": 2, "type": "odd", "cover": "4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26" },
+      { "bit": 0, "type": "even", "cover": "1-13" },
+      { "bit": 27, "type": "odd", "cover": "0-26" }
+    ]
+  },
+  {
+    "name": "Indala 29bit", "bits": 29, "status": "verified",
+    "layout": [["fc",13], ["card",16]],
+    "fields": [
+      { "name": "fc", "start": 0, "len": 13 },
+      { "name": "card", "start": 13, "len": 16 }
+    ]
+  },
+  {
+    "name": "ATS Wiegand 30bit", "bits": 30, "status": "verified",
+    "proxmark": "ATSW30",
+    "layout": [["E",1], ["fc",12], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 12 },
+      { "name": "card", "start": 13, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-12" },
+      { "bit": 29, "type": "odd", "cover": "13-28" }
+    ]
+  },
+  {
+    "name": "HID ADT 31bit", "bits": 31, "status": "documented",
+    "proxmark": "ADT31",
+    "note": "Facility code starts at bit 2 (1-based). Bit 1 and the last three bits are unused (Proxmark ADT31).",
+    "layout": [["?",1], ["fc",4], ["card",23], ["?",3]]
+  },
+  {
+    "name": "ATS Wiegand 32bit", "bits": 32, "status": "documented",
+    "layout": [["E",1], ["site",13], ["card",17], ["O",1]]
+  },
+  {
+    "name": "Indala/Kantech KSF", "bits": 32, "status": "verified",
+    "layout": [["?",7], ["fc",8], ["card",16], ["?",1]],
+    "fields": [
+      { "name": "fc", "start": 7, "len": 8 },
+      { "name": "card", "start": 15, "len": 16 }
+    ]
+  },
+  {
+    "name": "K32", "bits": 32, "status": "documented",
+    "layout": [["E",1], ["site",8], ["card",16], ["issue",6], ["O",1]]
+  },
+  {
+    "name": "Wiegand 32bit", "bits": 32, "status": "verified",
+    "proxmark": "wie32",
+    "layout": [["?",4], ["fc",12], ["card",16]],
+    "fields": [
+      { "name": "fc", "start": 4, "len": 12 },
+      { "name": "card", "start": 16, "len": 16 }
+    ]
+  },
+  {
+    "name": "HID 32bit Hewlett-Packard", "bits": 32, "status": "documented",
+    "proxmark": "hpp32",
+    "note": "Facility code starts at bit 2 (1-based) and is 12 bits, followed by an 18-bit card number. Bit 1 and bit 32 are unused (Proxmark HPP32).",
+    "layout": [["?",1], ["fc",12], ["card",18], ["?",1]]
+  },
+  {
+    "name": "HID Check Point 32bit", "bits": 32, "status": "verified",
+    "proxmark": "hcp32",
+    "layout": [["?",1], ["card",24], ["?",7]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 24 }
+    ]
+  },
+  {
+    "name": "4byte CSN 32bit", "bits": 32, "status": "documented",
+    "csn": 32,
+    "layout": [["csn",32]]
+  },
+  {
+    "name": "32-B", "bits": 32, "status": "documented",
+    "layout": [["E",1], ["fc",14], ["card",16], ["O",1]]
+  },
+  {
+    "name": "Kastle", "bits": 32, "status": "verified",
+    "proxmark": "Kastle",
+    "layout": [["E",1], ["?",1], ["issue",5], ["fc",8], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "issue", "start": 2, "len": 5 },
+      { "name": "fc", "start": 7, "len": 8 },
+      { "name": "card", "start": 15, "len": 16 }
+    ],
+    "fixed": [
+      { "val": 1, "start": 1, "len": 1 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-16" },
+      { "bit": 31, "type": "odd", "cover": "14-30" }
+    ]
+  },
+  {
+    "name": "Indala 33bit (DSX)", "bits": 33, "status": "documented",
+    "layout": [["site",7], ["card",24], ["?",2]]
+  },
+  {
+    "name": "HID 33bit - (D10202)", "bits": 33, "status": "verified",
+    "proxmark": "D10202",
+    "layout": [["E",1], ["fc",7], ["card",24], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 7 },
+      { "name": "card", "start": 8, "len": 24 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-16" },
+      { "bit": 32, "type": "odd", "cover": "16-31" }
+    ]
+  },
+  {
+    "name": "RS2-HID F/C 3 33bit - (R901592C)", "bits": 33, "status": "documented",
+    "layout": [["E",1], ["site",2], ["card",27], ["?",2], ["O",1]]
+  },
+  {
+    "name": "HID Standard 34bit - (H10306)", "bits": 34, "status": "verified",
+    "proxmark": "H10306",
+    "layout": [["E",1], ["site",16], ["card",16], ["O",1]]
+  },
+  {
+    "name": "Indala 34bit Optus", "bits": 34, "status": "verified",
+    "layout": [["?",1], ["card",16], ["?",5], ["fc",11], ["?",1]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 16 },
+      { "name": "fc", "start": 22, "len": 11 }
+    ]
+  },
+  {
+    "name": "Cardkey Smartpass", "bits": 34, "status": "verified",
+    "proxmark": "SMP34",
+    "layout": [["?",1], ["fc",13], ["issue",3], ["card",16], ["?",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 13 },
+      { "name": "issue", "start": 14, "len": 3 },
+      { "name": "card", "start": 17, "len": 16 }
+    ]
+  },
+  {
+    "name": "HID 34bit - (N10002)", "bits": 34, "status": "verified",
+    "proxmark": "N10002",
+    "note": "Both parity bits are even. Proxmark used odd for the last bit until 19 December 2026, when factory-programmed cards showed it is even. Older Proxmark clients still use odd.",
+    "layout": [["E",1], ["fc",16], ["card",16], ["E2",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 16 },
+      { "name": "card", "start": 17, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-16" },
+      { "bit": 33, "type": "even", "cover": "17-32" }
+    ]
+  },
+  {
+    "name": "BQT 34bit", "bits": 34, "status": "verified",
+    "proxmark": "bqt34",
+    "layout": [["E",1], ["fc",8], ["card",24], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 8 },
+      { "name": "card", "start": 9, "len": 24 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-16" },
+      { "bit": 33, "type": "odd", "cover": "17-32" }
+    ]
+  },
+  {
+    "name": "AWID RS2 34bit", "bits": 34, "status": "documented",
+    "layout": [["E",1], ["fc",8], ["card",24], ["O",1]]
+  },
+  {
+    "name": "HID 35bit Corporate 1000", "bits": 35, "status": "verified",
+    "proxmark": "C1k35s",
+    "layout": [["O",1], ["E",1], ["co",12], ["card",20], ["O2",1]],
+    "fields": [
+      { "name": "co", "start": 2, "len": 12 },
+      { "name": "card", "start": 14, "len": 20 }
+    ],
+    "parity": [
+      { "bit": 1, "type": "even", "cover": "2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 27, 29, 30, 32, 33" },
+      { "bit": 34, "type": "odd", "cover": "1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32" },
+      { "bit": 0, "type": "odd", "cover": "1-34" }
+    ]
+  },
+  {
+    "name": "HID 36bit Siemens", "bits": 36, "status": "verified",
+    "proxmark": "Sie36",
+    "layout": [["O",1], ["fc",18], ["card",16], ["E",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 18 },
+      { "name": "card", "start": 19, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "odd", "cover": "1, 3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19, 21, 22, 24, 25, 27, 28, 30, 31, 33, 34" },
+      { "bit": 35, "type": "even", "cover": "1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34" }
+    ]
+  },
+  {
+    "name": "Chubb 36bit", "bits": 36, "status": "documented",
+    "layout": [["site",14], ["card",16], ["?",6]]
+  },
+  {
+    "name": "HID 36bit Inner Range", "bits": 36, "status": "documented",
+    "layout": [["site",12], ["card",16], ["?",8]]
+  },
+  {
+    "name": "HID Simplex 36bit", "bits": 36, "status": "verified",
+    "proxmark": "S12906",
+    "layout": [["O",1], ["fc",8], ["issue",2], ["card",24], ["O2",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 8 },
+      { "name": "issue", "start": 9, "len": 2 },
+      { "name": "card", "start": 11, "len": 24 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "odd", "cover": "1-17" },
+      { "bit": 35, "type": "odd", "cover": "17-34" }
+    ]
+  },
+  {
+    "name": "36bit test", "bits": 36, "status": "documented",
+    "layout": [["E",1], ["site",18], ["card",16], ["O",1]]
+  },
+  {
+    "name": "Keyscan C15001 36bit", "bits": 36, "status": "verified",
+    "proxmark": "C15001",
+    "note": "Proxmark C15001 stores OEM 0 as 900. A blank or zero OEM is encoded as 900, and the clone command includes --oem 900.",
+    "layout": [["E",1], ["oem",10], ["fc",8], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "oem", "start": 1, "len": 10 },
+      { "name": "fc", "start": 11, "len": 8 },
+      { "name": "card", "start": 19, "len": 16 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-17" },
+      { "bit": 35, "type": "odd", "cover": "18-34" }
+    ]
+  },
+  {
+    "name": "HID Simplex Grinnell 36bit", "bits": 36, "status": "verified",
+    "proxmark": "S12906b",
+    "note": "Proxmark S12906b accepts facility code 217 only and rejects every other facility code.",
+    "layout": [["O",1], ["fc",8], ["E",1], ["E2",1], ["card",24], ["?",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 8 },
+      { "name": "card", "start": 11, "len": 24 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "odd", "cover": "1, 2, 4, 5, 7, 8, 12, 13, 15, 16, 18, 19, 21, 22, 24, 25, 27, 28, 30, 31, 33, 34" },
+      { "bit": 9, "type": "even", "cover": "2, 3, 5, 6, 8, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34, 35" },
+      { "bit": 10, "type": "even", "cover": "1, 3, 4, 6, 7, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 27, 29, 30, 32, 33, 35" }
+    ]
+  },
+  {
+    "name": "HID Clock & Data - (H10320)", "bits": 37, "status": "verified",
+    "proxmark": "H10320",
+    "note": "The card number is eight BCD digits (0–99999999), four bits per digit. The first bit is fixed at 1 and the last four bits are column parity.",
+    "layout": [["one",1], ["card",32], ["E",1], ["O",1], ["E2",1], ["E",1]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 32, "bcd": true }
+    ],
+    "fixed": [
+      { "val": 1, "start": 0, "len": 1 }
+    ],
+    "parity": [
+      { "bit": 33, "type": "even", "cover": "1, 5, 9, 13, 17, 21, 25, 29" },
+      { "bit": 34, "type": "odd", "cover": "2, 6, 10, 14, 18, 22, 26, 30" },
+      { "bit": 35, "type": "even", "cover": "3, 7, 11, 15, 19, 23, 27, 31" },
+      { "bit": 36, "type": "even", "cover": "4, 8, 12, 16, 20, 24, 28, 32" }
+    ]
+  },
+  {
+    "name": "HID Farpointe 37bit with Site Code - (H10304)", "bits": 37, "status": "verified",
+    "proxmark": "H10304",
+    "layout": [["E",1], ["fc",16], ["card",19], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 16 },
+      { "name": "card", "start": 17, "len": 19 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 36, "type": "odd", "cover": "18-35" }
+    ]
+  },
+  {
+    "name": "HID 37 Bit (H10302)", "bits": 37, "status": "verified",
+    "proxmark": "H10302",
+    "layout": [["E",1], ["card",35], ["O",1]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 35 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 36, "type": "odd", "cover": "18-35" }
+    ]
+  },
+  {
+    "name": "HID generic 37bit", "bits": 37, "status": "verified",
+    "proxmark": "HGen37",
+    "layout": [["E",1], ["?",1], ["O",1], ["E2",1], ["card",32], ["one",1]],
+    "fields": [
+      { "name": "card", "start": 4, "len": 32 }
+    ],
+    "fixed": [
+      { "val": 1, "start": 36, "len": 1 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "4, 8, 12, 16, 20, 24, 28, 32" },
+      { "bit": 2, "type": "odd", "cover": "6, 10, 14, 18, 22, 26, 30, 34" },
+      { "bit": 3, "type": "even", "cover": "7, 11, 15, 19, 23, 27, 31, 35" }
+    ]
+  },
+  {
+    "name": "PointGuard MDI 37bit", "bits": 37, "status": "verified",
+    "proxmark": "MDI37",
+    "layout": [["E",1], ["?",2], ["fc",4], ["card",29], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 3, "len": 4 },
+      { "name": "card", "start": 7, "len": 29 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 36, "type": "odd", "cover": "18-35" }
+    ]
+  },
+  {
+    "name": "HID P10004 37bit", "bits": 37, "status": "verified",
+    "proxmark": "P10004",
+    "layout": [["?",1], ["fc",13], ["card",18], ["?",5]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 13 },
+      { "name": "card", "start": 14, "len": 18 }
+    ]
+  },
+  {
+    "name": "Cansec C37 37bit", "bits": 37, "status": "verified",
+    "proxmark": "C37",
+    "note": "Bits 2–8 are fixed at 40 (the OEM code Proxmark requires).",
+    "layout": [["E",1], ["one",7], ["fc",12], ["card",16], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 8, "len": 12 },
+      { "name": "card", "start": 20, "len": 16 }
+    ],
+    "fixed": [
+      { "val": 40, "start": 1, "len": 7 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 36, "type": "odd", "cover": "18-35" }
+    ]
+  },
+  {
+    "name": "BQT 38bit", "bits": 38, "status": "verified",
+    "proxmark": "bqt38",
+    "layout": [["E",1], ["card",19], ["issue",4], ["fc",13], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 24, "len": 13 },
+      { "name": "card", "start": 1, "len": 19 },
+      { "name": "issue", "start": 20, "len": 4 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 37, "type": "odd", "cover": "19-36" }
+    ]
+  },
+  {
+    "name": "ISCS 38bit", "bits": 38, "status": "verified",
+    "proxmark": "ISCS",
+    "layout": [["E",1], ["oem",4], ["fc",10], ["card",22], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 5, "len": 10 },
+      { "name": "card", "start": 15, "len": 22 },
+      { "name": "oem", "start": 1, "len": 4 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 37, "type": "odd", "cover": "19-36" }
+    ]
+  },
+  {
+    "name": "Pyramid Wiegand Format", "bits": 39, "status": "verified",
+    "proxmark": "pw39",
+    "layout": [["E",1], ["fc",17], ["card",20], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 17 },
+      { "name": "card", "start": 18, "len": 20 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-18" },
+      { "bit": 38, "type": "odd", "cover": "19-37" }
+    ]
+  },
+  {
+    "name": "HID 40bit Honeywell - (P10001)", "bits": 40, "status": "documented",
+    "proxmark": "P10001",
+    "note": "Leading nibble is fixed at 0xF. The last byte is the XOR of the four preceding bytes (Proxmark P10001), computed rather than entered.",
+    "layout": [["one",4], ["fc",12], ["card",16], ["xor",8]],
+    "fields": [
+      { "name": "fc", "start": 4, "len": 12 },
+      { "name": "card", "start": 16, "len": 16 }
+    ],
+    "fixed": [
+      { "val": 15, "start": 0, "len": 4 }
+    ],
+    "computed": [
+      { "name": "xor", "start": 32, "len": 8, "xorRanges": [[0, 8],[8, 8],[16, 8],[24, 8]] }
+    ]
+  },
+  {
+    "name": "Casi-Rusco 40bit", "bits": 40, "status": "verified",
+    "proxmark": "Casi40",
+    "layout": [["?",1], ["card",38], ["?",1]],
+    "fields": [
+      { "name": "card", "start": 1, "len": 38 }
+    ]
+  },
+  {
+    "name": "XceedID RS2 40bit", "bits": 40, "status": "documented",
+    "layout": [["E",1], ["site",10], ["card",28], ["O",1]]
+  },
+  {
+    "name": "Verkada 40bit", "bits": 40, "status": "verified",
+    "proxmark": "Verkada40",
+    "layout": [["E",1], ["fc",10], ["card",28], ["E2",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 10 },
+      { "name": "card", "start": 11, "len": 28 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-10" },
+      { "bit": 39, "type": "even", "cover": "11-38" }
+    ]
+  },
+  {
+    "name": "Bundy TimeClock 40bit", "bits": 40, "status": "verified",
+    "proxmark": "BC40",
+    "layout": [["oem",7], ["fc",12], ["card",19], ["?",1], ["O",1]],
+    "fields": [
+      { "name": "oem", "start": 0, "len": 7 },
+      { "name": "fc", "start": 7, "len": 12 },
+      { "name": "card", "start": 19, "len": 19 }
+    ],
+    "parity": [
+      { "bit": 39, "type": "odd", "cover": "19-37" }
+    ]
+  },
+  {
+    "name": "Lenel", "bits": 42, "status": "documented",
+    "layout": [["E",1], ["site",14], ["card",12], ["O",1], ["?",14]]
+  },
+  {
+    "name": "DEF CON RFCTF 42bit", "bits": 42, "status": "verified",
+    "proxmark": "Defcon32",
+    "note": "Made for the DEF CON RF CTF (Proxmark Defcon32). Each parity bit covers every other bit of its half.",
+    "layout": [["E",1], ["fc",16], ["issue",4], ["card",20], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 16 },
+      { "name": "issue", "start": 17, "len": 4 },
+      { "name": "card", "start": 21, "len": 20 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "2, 4, 6, 8, 10, 12, 14, 16, 18, 20" },
+      { "bit": 41, "type": "odd", "cover": "21, 23, 25, 27, 29, 31, 33, 35, 37, 39" }
+    ]
+  },
+  {
+    "name": "DCAC", "bits": 46, "status": "documented",
+    "layout": [["site",14], ["card",24], ["?",8]]
+  },
+  {
+    "name": "HID H800002 46bit", "bits": 46, "status": "verified",
+    "proxmark": "H800002",
+    "layout": [["E",1], ["fc",14], ["card",30], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 14 },
+      { "name": "card", "start": 15, "len": 30 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-44" },
+      { "bit": 45, "type": "odd", "cover": "1-44" }
+    ]
+  },
+  {
+    "name": "HID 48bit Corporate 1000 - (H2004064)", "bits": 48, "status": "verified",
+    "proxmark": "C1k48s",
+    "layout": [["O",1], ["E",1], ["co",22], ["card",23], ["O2",1]],
+    "fields": [
+      { "name": "co", "start": 2, "len": 22 },
+      { "name": "card", "start": 24, "len": 23 }
+    ],
+    "parity": [
+      { "bit": 1, "type": "even", "cover": "3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19, 21, 22, 24, 25, 27, 28, 30, 31, 33, 34, 36, 37, 39, 40, 42, 43, 45, 46" },
+      { "bit": 47, "type": "odd", "cover": "2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 27, 29, 30, 32, 33, 35, 36, 38, 39, 41, 42, 44, 45" },
+      { "bit": 0, "type": "odd", "cover": "1-47" }
+    ]
+  },
+  {
+    "name": "WatchNET 55bit", "bits": 55, "status": "verified",
+    "proxmark": "WN55",
+    "layout": [["E",1], ["fc",21], ["card",32], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 21 },
+      { "name": "card", "start": 22, "len": 32 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-27" },
+      { "bit": 54, "type": "odd", "cover": "27-53" }
+    ]
+  },
+  {
+    "name": "Inner Range SIFER 56bit - (I941747A)", "bits": 56, "status": "documented",
+    "proxmark": "IR56",
+    "layout": [["site",24], ["card",32]]
+  },
+  {
+    "name": "7byte CSN 56bit", "bits": 56, "status": "documented",
+    "csn": 56,
+    "layout": [["csn",56]]
+  },
+  {
+    "name": "iCLASS truncated CSN 56bit", "bits": 56, "status": "documented",
+    "csn": 56,
+    "layout": [["csn",56]]
+  },
+  {
+    "name": "Avigilon 56bit", "bits": 56, "status": "verified",
+    "proxmark": "Avig56",
+    "layout": [["E",1], ["fc",20], ["card",34], ["O",1]],
+    "fields": [
+      { "name": "fc", "start": 1, "len": 20 },
+      { "name": "card", "start": 21, "len": 34 }
+    ],
+    "parity": [
+      { "bit": 0, "type": "even", "cover": "1-27" },
+      { "bit": 55, "type": "odd", "cover": "28-54" }
+    ]
+  },
+  {
+    "name": "TWIC / CAC Wiegand 58 bit format", "bits": 58, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "2:1-14" },
+      { "color": "oem", "label": "System Code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Credential Code:", "cells": "30:1-20" },
+      { "color": "issue", "label": "Credential Series:", "cells": "50:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "54:1-4" },
+      { "color": "even", "label": "Even Parity:", "cells": "1:* 2:1-28" },
+      { "color": "odd", "label": "Odd Parity:", "cells": "30:1-28 58:*" }
+    ]
+  },
+  {
+    "name": "8byte iCLASS CSN 64bit", "bits": 64, "status": "documented",
+    "csn": 64,
+    "layout": [["csn",64]]
+  },
+  {
+    "name": "TWIC / CAC WIEGAND 64-BIT FORMAT (BCD)", "bits": 64, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "1:1-16" },
+      { "color": "oem", "label": "System Code:", "cells": "17:1-16" },
+      { "color": "card", "label": "Credential Code:", "cells": "33:1-24" },
+      { "color": "issue", "label": "Credential Series:", "cells": "57:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "61:1-4" }
+    ]
+  },
+  {
+    "name": "TWIC / CAC WIEGAND 56-BIT FORMAT(WITHOUT PARITY) WITH TRANSACTION STATUS MESSAGES (TOTAL OF 64 BITS)", "bits": 64, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "1:1-14" },
+      { "color": "oem", "label": "System Code:", "cells": "15:1-14" },
+      { "color": "card", "label": "Credential Code:", "cells": "29:1-20" },
+      { "color": "issue", "label": "Credential Series:", "cells": "49:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "53:1-4" },
+      { "color": "status", "label": "Transaction Status Messages:", "cells": "58:1-7" }
+    ]
+  },
+  {
+    "name": "75bit PIV", "bits": 75, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" },
+      { "color": "site", "label": "Agency code:", "cells": "2:1-14" },
+      { "color": "exp", "label": "Expiration date:", "cells": "50:1-25" },
+      { "color": "even", "label": "Even Parity:", "cells": "1:* 2:1-37" },
+      { "color": "odd", "label": "Odd Parity:", "cells": "39:1-36 75:*" }
+    ]
+  },
+  {
+    "name": "pivClass 75bit", "bits": 75, "status": "reference",
+    "table": [
+      { "color": "card", "label": "Card number:", "cells": "2:1-48" }
+    ]
+  },
+  {
+    "name": "10byte CSN 80bit", "bits": 80, "status": "documented",
+    "csn": 80,
+    "layout": [["csn",80]]
+  },
+  {
+    "name": "TWIC / CAC Wiegand 83-bit format", "bits": 83, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "2:1-14" },
+      { "color": "oem", "label": "System Code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Credential Code:", "cells": "30:1-20" },
+      { "color": "issue", "label": "Credential Series:", "cells": "50:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "54:1-4" },
+      { "color": "exp", "label": "Expiration Date:", "cells": "58:1-25" },
+      { "color": "even", "label": "Even Parity:", "cells": "1:* 2:1-40" },
+      { "color": "odd", "label": "Odd Parity:", "cells": "42:1-41 83:*" }
+    ]
+  },
+  {
+    "name": "TWIC / CAC WIEGAND 83-BIT FORMAT WITH TRANSACTION STATUS MESSAGES (TOTAL OF 91 BITS)", "bits": 91, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Agency Code:", "cells": "2:1-14" },
+      { "color": "oem", "label": "System Code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Credential Code:", "cells": "30:1-20" },
+      { "color": "issue", "label": "Credential Series:", "cells": "50:1-4" },
+      { "color": "issue", "label": "Individual Series Issue:", "cells": "54:1-4" },
+      { "color": "exp", "label": "Expiration Date:", "cells": "58:1-25" },
+      { "color": "status", "label": "Transaction Status Messages:", "cells": "83:1-8" }
+    ]
+  },
+  {
+    "name": "107BIT: 75BIT PIV + 32BIT HMAC", "bits": 107, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "16:1-14" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" },
+      { "color": "site", "label": "Agency code:", "cells": "2:1-14" },
+      { "color": "exp", "label": "Expiration date:", "cells": "50:1-25" },
+      { "color": "even", "label": "Even Parity:", "cells": "1:* 2:1-37" },
+      { "color": "odd", "label": "Odd Parity:", "cells": "39:1-36 75:*" }
+    ]
+  },
+  {
+    "name": "PIV-I 128BIT", "bits": 128, "status": "reference",
+    "table": [
+      { "color": "csn", "label": "Cardholder ID:", "cells": "1:1-128" }
+    ]
+  },
+  {
+    "name": "PIV 200bit FASC-N", "bits": 200, "status": "reference"
+  },
+  {
+    "name": "PIV 200BIT", "bits": 200, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "31:1-20" },
+      { "color": "card", "label": "Card number:", "cells": "56:1-30" }
+    ]
+  },
+  {
+    "name": "200BIT FASC-N WITH EMBEDDED HMAC", "bits": 200, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "31:20-1" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" }
+    ]
+  },
+  {
+    "name": "200BIT FASC-N WITH EMBEDDED EXP", "bits": 200, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "31:20-1" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" }
+    ]
+  },
+  {
+    "name": "245BIT FASC-N WITH APPENDED EXP", "bits": 245, "status": "reference",
+    "table": [
+      { "color": "site", "label": "Site code:", "cells": "31:20-1" },
+      { "color": "card", "label": "Card number:", "cells": "30:1-20" }
+    ]
+  }
+];
+</script>
+<script>
 function toBits(n,w){n=BigInt(n);var o=[];for(var i=w-1;i>=0;i--)o.push(Number((n>>BigInt(i))&1n));return o;}
 function bitsToBig(b){var v=0n;for(var i=0;i<b.length;i++)v=(v<<1n)|BigInt(b[i]&1);return v;}
 function fitsBits(n,w){try{n=BigInt(n);}catch(e){return false;}return n>=0n&&w>=0&&n<(1n<<BigInt(w));}
@@ -247,104 +1003,17 @@ function encode(s,v){var f=new Array(s.total).fill(0);(s.fields||[]).forEach(fun
 function decode(s,f){var o={};(s.fields||[]).forEach(function(fd){o[fd.name]=readField(f,fd);});o.__p=(s.parities||[]).map(function(p){return parityExpect(p,f)===f[p.pos];});o.__fixed=(s.fixed||[]).map(function(fx){return bitsToBig(f.slice(fx.start,fx.start+fx.len))===BigInt(fx.val);});o.__computed=(s.computed||[]).map(function(c){var x=0n;(c.xorRanges||[]).forEach(function(r){x^=bitsToBig(f.slice(r[0],r[0]+r[1]));});return bitsToBig(f.slice(c.start,c.start+c.len))===x;});return o;}
 /* Proxmark constraints that are part of the format, not the bit layout. */
 function constrainVals(f,vals){var v={},notes=[];Object.keys(vals||{}).forEach(function(k){v[k]=vals[k];});if(/Grinnell/.test(f.n)&&BigInt(v.fc||0)!==217n)return {error:'HID Simplex Grinnell (S12906b) only encodes facility code 217. Proxmark rejects any other facility code.'};if(/Keyscan/.test(f.n)&&BigInt(v.oem||0)===0n){v.oem='900';notes.push('OEM 0 is stored as 900 (Proxmark C15001 default).');}return {vals:v,notes:notes};}
-function mk(total,fieldDefs,hasEven,hasOdd){var start=hasEven?1:0,fields=[],pos=start;fieldDefs.forEach(function(fd){fields.push({name:fd.name,start:pos,len:fd.len});pos+=fd.len;});var parities=[],dStart=hasEven?1:0,dEnd=hasOdd?total-1:total,mid=dStart+Math.floor((dEnd-dStart)/2);if(hasEven)parities.push({pos:0,type:'even',from:dStart,to:mid});if(hasOdd)parities.push({pos:total-1,type:'odd',from:mid,to:dEnd});return {total:total,fields:fields,parities:parities};}
 function encC1000(fc,cn){var f=new Array(35).fill(0),a=toBits(fc,12),c=toBits(cn,20),i;for(i=0;i<12;i++)f[1+i]=a[i];for(i=0;i<20;i++)f[13+i]=c[i];function xm(p){var x=0;for(var k=0;k<p.length;k++)x^=f[p[k]];return x;}f[0]=xm([2,3,4,6,7,8,10,11,12,14,15,16,18,19,20,22,23,24,26,27,28,30,31,32,34]);f[33]=xm([1,2,3,4,6,7,8,10,11,12,14,15,16,18,19,20,22,23,24,26,27,28,30,31,32])^1;f[34]=xm([1,3,5,7,9,11,13,15,17,19,21,23,25,27,29,31,33]);return f;}
 var FL={fc:'Facility / Site Number',cn:'Card Number',site:'Site Code',card:'Card Number',oem:'OEM Code',issue:'Issue Level',one:'Fixed / One',xor:'XOR Byte',co:'Company ID',csn:'CSN',E:'Even Parity',O:'Odd Parity',E2:'Even Parity 2',O2:'Odd Parity 2','?':'Undocumented'};
 function lbl(n){return FL[n]||n;}
 var COL={E:'#f39c12',E2:'#e0a020',O:'#e74c3c',O2:'#c0392b',site:'#3498db',fc:'#3498db',card:'#2ecc71',cn:'#2ecc71',issue:'#9b59b6',oem:'#1abc9c',one:'#7f8c8d',xor:'#d35400',co:'#2980b9',csn:'#16a085',exp:'#e67e22',status:'#34495e','?':'#c8ccd4'};
-var DETAIL={"twiccacwiegand58bitformat": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Agency Code:</th><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-oem\"><th class=\"lbl\">System Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Credential Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Credential Series:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Individual Series Issue:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td class=\"e\"></td></tr><tr class=\"sc-even\"><th class=\"lbl\">Even Parity:</th><td class=\"p\">*</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-odd\"><th class=\"lbl\">Odd Parity:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td class=\"p\">*</td></tr></table></div>", "twiccacwiegand64bitformatbcd": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Agency Code:</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-oem\"><th class=\"lbl\">System Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Credential Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Credential Series:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Individual Series Issue:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td></tr></table></div>", "twiccacwiegand56bitformatwithoutparitywithtransactionstatusmessagestotalof64bits": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Agency Code:</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-oem\"><th class=\"lbl\">System Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Credential Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Credential Series:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Individual Series Issue:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-status\"><th class=\"lbl\">Transaction Status Messages:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td></tr></table></div>", "75bitpiv": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Site code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Card number:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-site\"><th class=\"lbl\">Agency code:</th><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-exp\"><th class=\"lbl\">Expiration date:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td class=\"e\"></td></tr><tr class=\"sc-even\"><th class=\"lbl\">Even Parity:</th><td class=\"p\">*</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td>32</td><td>33</td><td>34</td><td>35</td><td>36</td><td>37</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-odd\"><th class=\"lbl\">Odd Parity:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td>32</td><td>33</td><td>34</td><td>35</td><td>36</td><td class=\"p\">*</td></tr></table></div>", "pivclass75bit": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th></tr><tr class=\"sc-card\"><th class=\"lbl\">Card number:</th><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td>32</td><td>33</td><td>34</td><td>35</td><td>36</td><td>37</td><td>38</td><td>39</td><td>40</td><td>41</td><td>42</td><td>43</td><td>44</td><td>45</td><td>46</td><td>47</td><td>48</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr></table></div>", "twiccacwiegand83bitformat": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th><th>76</th><th>77</th><th>78</th><th>79</th><th>80</th><th>81</th><th>82</th><th>83</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Agency Code:</th><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-oem\"><th class=\"lbl\">System Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Credential Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Credential Series:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Individual Series Issue:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-exp\"><th class=\"lbl\">Expiration Date:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td class=\"e\"></td></tr><tr class=\"sc-even\"><th class=\"lbl\">Even Parity:</th><td class=\"p\">*</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td>32</td><td>33</td><td>34</td><td>35</td><td>36</td><td>37</td><td>38</td><td>39</td><td>40</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-odd\"><th class=\"lbl\">Odd Parity:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td>32</td><td>33</td><td>34</td><td>35</td><td>36</td><td>37</td><td>38</td><td>39</td><td>40</td><td>41</td><td class=\"p\">*</td></tr></table></div>", "twiccacwiegand83bitformatwithtransactionstatusmessagestotalof91bits": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th><th>76</th><th>77</th><th>78</th><th>79</th><th>80</th><th>81</th><th>82</th><th>83</th><th>84</th><th>85</th><th>86</th><th>87</th><th>88</th><th>89</th><th>90</th><th>91</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Agency Code:</th><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-oem\"><th class=\"lbl\">System Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Credential Code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Credential Series:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-issue\"><th class=\"lbl\">Individual Series Issue:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-exp\"><th class=\"lbl\">Expiration Date:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-status\"><th class=\"lbl\">Transaction Status Messages:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td class=\"e\"></td></tr></table></div>", "107bit75bitpiv32bithmac": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th><th>76</th><th>77</th><th>78</th><th>79</th><th>80</th><th>81</th><th>82</th><th>83</th><th>84</th><th>85</th><th>86</th><th>87</th><th>88</th><th>89</th><th>90</th><th>91</th><th>92</th><th>93</th><th>94</th><th>95</th><th>96</th><th>97</th><th>98</th><th>99</th><th>100</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>106</th><th>107</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Site code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Card number:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-site\"><th class=\"lbl\">Agency code:</th><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-exp\"><th class=\"lbl\">Expiration date:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-even\"><th class=\"lbl\">Even Parity:</th><td class=\"p\">*</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td>32</td><td>33</td><td>34</td><td>35</td><td>36</td><td>37</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-odd\"><th class=\"lbl\">Odd Parity:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td>32</td><td>33</td><td>34</td><td>35</td><td>36</td><td class=\"p\">*</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr></table></div>", "pivi128bit": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th><th>76</th><th>77</th><th>78</th><th>79</th><th>80</th><th>81</th><th>82</th><th>83</th><th>84</th><th>85</th><th>86</th><th>87</th><th>88</th><th>89</th><th>90</th><th>91</th><th>92</th><th>93</th><th>94</th><th>95</th><th>96</th><th>97</th><th>98</th><th>99</th><th>100</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>106</th><th>107</th><th>108</th><th>109</th><th>110</th><th>111</th><th>112</th><th>113</th><th>114</th><th>115</th><th>116</th><th>117</th><th>118</th><th>119</th><th>120</th><th>121</th><th>122</th><th>123</th><th>124</th><th>125</th><th>126</th><th>127</th><th>128</th></tr><tr class=\"sc-csn\"><th class=\"lbl\">Cardholder ID:</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td>32</td><td>33</td><td>34</td><td>35</td><td>36</td><td>37</td><td>38</td><td>39</td><td>40</td><td>41</td><td>42</td><td>43</td><td>44</td><td>45</td><td>46</td><td>47</td><td>48</td><td>49</td><td>50</td><td>51</td><td>52</td><td>53</td><td>54</td><td>55</td><td>56</td><td>57</td><td>58</td><td>59</td><td>60</td><td>61</td><td>62</td><td>63</td><td>64</td><td>65</td><td>66</td><td>67</td><td>68</td><td>69</td><td>70</td><td>71</td><td>72</td><td>73</td><td>74</td><td>75</td><td>76</td><td>77</td><td>78</td><td>79</td><td>80</td><td>81</td><td>82</td><td>83</td><td>84</td><td>85</td><td>86</td><td>87</td><td>88</td><td>89</td><td>90</td><td>91</td><td>92</td><td>93</td><td>94</td><td>95</td><td>96</td><td>97</td><td>98</td><td>99</td><td>100</td><td>101</td><td>102</td><td>103</td><td>104</td><td>105</td><td>106</td><td>107</td><td>108</td><td>109</td><td>110</td><td>111</td><td>112</td><td>113</td><td>114</td><td>115</td><td>116</td><td>117</td><td>118</td><td>119</td><td>120</td><td>121</td><td>122</td><td>123</td><td>124</td><td>125</td><td>126</td><td>127</td><td>128</td></tr></table></div>", "piv200bit": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th><th>76</th><th>77</th><th>78</th><th>79</th><th>80</th><th>81</th><th>82</th><th>83</th><th>84</th><th>85</th><th>86</th><th>87</th><th>88</th><th>89</th><th>90</th><th>91</th><th>92</th><th>93</th><th>94</th><th>95</th><th>96</th><th>97</th><th>98</th><th>99</th><th>100</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>106</th><th>107</th><th>108</th><th>109</th><th>110</th><th>111</th><th>112</th><th>113</th><th>114</th><th>115</th><th>116</th><th>117</th><th>118</th><th>119</th><th>120</th><th>121</th><th>122</th><th>123</th><th>124</th><th>125</th><th>126</th><th>127</th><th>128</th><th>129</th><th>130</th><th>131</th><th>132</th><th>133</th><th>134</th><th>135</th><th>136</th><th>137</th><th>138</th><th>139</th><th>140</th><th>141</th><th>142</th><th>143</th><th>144</th><th>145</th><th>146</th><th>147</th><th>148</th><th>149</th><th>150</th><th>151</th><th>152</th><th>153</th><th>154</th><th>155</th><th>156</th><th>157</th><th>158</th><th>159</th><th>160</th><th>161</th><th>162</th><th>163</th><th>164</th><th>165</th><th>166</th><th>167</th><th>168</th><th>169</th><th>170</th><th>171</th><th>172</th><th>173</th><th>174</th><th>175</th><th>176</th><th>177</th><th>178</th><th>179</th><th>180</th><th>181</th><th>182</th><th>183</th><th>184</th><th>185</th><th>186</th><th>187</th><th>188</th><th>189</th><th>190</th><th>191</th><th>192</th><th>193</th><th>194</th><th>195</th><th>196</th><th>197</th><th>198</th><th>199</th><th>200</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Site code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Card number:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr></table></div>", "200bitfascnwithembeddedhmac": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th><th>76</th><th>77</th><th>78</th><th>79</th><th>80</th><th>81</th><th>82</th><th>83</th><th>84</th><th>85</th><th>86</th><th>87</th><th>88</th><th>89</th><th>90</th><th>91</th><th>92</th><th>93</th><th>94</th><th>95</th><th>96</th><th>97</th><th>98</th><th>99</th><th>100</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>106</th><th>107</th><th>108</th><th>109</th><th>110</th><th>111</th><th>112</th><th>113</th><th>114</th><th>115</th><th>116</th><th>117</th><th>118</th><th>119</th><th>120</th><th>121</th><th>122</th><th>123</th><th>124</th><th>125</th><th>126</th><th>127</th><th>128</th><th>129</th><th>130</th><th>131</th><th>132</th><th>133</th><th>134</th><th>135</th><th>136</th><th>137</th><th>138</th><th>139</th><th>140</th><th>141</th><th>142</th><th>143</th><th>144</th><th>145</th><th>146</th><th>147</th><th>148</th><th>149</th><th>150</th><th>151</th><th>152</th><th>153</th><th>154</th><th>155</th><th>156</th><th>157</th><th>158</th><th>159</th><th>160</th><th>161</th><th>162</th><th>163</th><th>164</th><th>165</th><th>166</th><th>167</th><th>168</th><th>169</th><th>170</th><th>171</th><th>172</th><th>173</th><th>174</th><th>175</th><th>176</th><th>177</th><th>178</th><th>179</th><th>180</th><th>181</th><th>182</th><th>183</th><th>184</th><th>185</th><th>186</th><th>187</th><th>188</th><th>189</th><th>190</th><th>191</th><th>192</th><th>193</th><th>194</th><th>195</th><th>196</th><th>197</th><th>198</th><th>199</th><th>200</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Site code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Card number:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr></table></div>", "200bitfascnwithembeddedexp": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th><th>76</th><th>77</th><th>78</th><th>79</th><th>80</th><th>81</th><th>82</th><th>83</th><th>84</th><th>85</th><th>86</th><th>87</th><th>88</th><th>89</th><th>90</th><th>91</th><th>92</th><th>93</th><th>94</th><th>95</th><th>96</th><th>97</th><th>98</th><th>99</th><th>100</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>106</th><th>107</th><th>108</th><th>109</th><th>110</th><th>111</th><th>112</th><th>113</th><th>114</th><th>115</th><th>116</th><th>117</th><th>118</th><th>119</th><th>120</th><th>121</th><th>122</th><th>123</th><th>124</th><th>125</th><th>126</th><th>127</th><th>128</th><th>129</th><th>130</th><th>131</th><th>132</th><th>133</th><th>134</th><th>135</th><th>136</th><th>137</th><th>138</th><th>139</th><th>140</th><th>141</th><th>142</th><th>143</th><th>144</th><th>145</th><th>146</th><th>147</th><th>148</th><th>149</th><th>150</th><th>151</th><th>152</th><th>153</th><th>154</th><th>155</th><th>156</th><th>157</th><th>158</th><th>159</th><th>160</th><th>161</th><th>162</th><th>163</th><th>164</th><th>165</th><th>166</th><th>167</th><th>168</th><th>169</th><th>170</th><th>171</th><th>172</th><th>173</th><th>174</th><th>175</th><th>176</th><th>177</th><th>178</th><th>179</th><th>180</th><th>181</th><th>182</th><th>183</th><th>184</th><th>185</th><th>186</th><th>187</th><th>188</th><th>189</th><th>190</th><th>191</th><th>192</th><th>193</th><th>194</th><th>195</th><th>196</th><th>197</th><th>198</th><th>199</th><th>200</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Site code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Card number:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr></table></div>", "245bitfascnwithappendedexp": "<div class=\"scroll\"><table class=\"tg\"><tr><th class=\"lbl\">Bits:</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th><th>22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th>28</th><th>29</th><th>30</th><th>31</th><th>32</th><th>33</th><th>34</th><th>35</th><th>36</th><th>37</th><th>38</th><th>39</th><th>40</th><th>41</th><th>42</th><th>43</th><th>44</th><th>45</th><th>46</th><th>47</th><th>48</th><th>49</th><th>50</th><th>51</th><th>52</th><th>53</th><th>54</th><th>55</th><th>56</th><th>57</th><th>58</th><th>59</th><th>60</th><th>61</th><th>62</th><th>63</th><th>64</th><th>65</th><th>66</th><th>67</th><th>68</th><th>69</th><th>70</th><th>71</th><th>72</th><th>73</th><th>74</th><th>75</th><th>76</th><th>77</th><th>78</th><th>79</th><th>80</th><th>81</th><th>82</th><th>83</th><th>84</th><th>85</th><th>86</th><th>87</th><th>88</th><th>89</th><th>90</th><th>91</th><th>92</th><th>93</th><th>94</th><th>95</th><th>96</th><th>97</th><th>98</th><th>99</th><th>100</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>106</th><th>107</th><th>108</th><th>109</th><th>110</th><th>111</th><th>112</th><th>113</th><th>114</th><th>115</th><th>116</th><th>117</th><th>118</th><th>119</th><th>120</th><th>121</th><th>122</th><th>123</th><th>124</th><th>125</th><th>126</th><th>127</th><th>128</th><th>129</th><th>130</th><th>131</th><th>132</th><th>133</th><th>134</th><th>135</th><th>136</th><th>137</th><th>138</th><th>139</th><th>140</th><th>141</th><th>142</th><th>143</th><th>144</th><th>145</th><th>146</th><th>147</th><th>148</th><th>149</th><th>150</th><th>151</th><th>152</th><th>153</th><th>154</th><th>155</th><th>156</th><th>157</th><th>158</th><th>159</th><th>160</th><th>161</th><th>162</th><th>163</th><th>164</th><th>165</th><th>166</th><th>167</th><th>168</th><th>169</th><th>170</th><th>171</th><th>172</th><th>173</th><th>174</th><th>175</th><th>176</th><th>177</th><th>178</th><th>179</th><th>180</th><th>181</th><th>182</th><th>183</th><th>184</th><th>185</th><th>186</th><th>187</th><th>188</th><th>189</th><th>190</th><th>191</th><th>192</th><th>193</th><th>194</th><th>195</th><th>196</th><th>197</th><th>198</th><th>199</th><th>200</th><th>201</th><th>202</th><th>203</th><th>204</th><th>205</th><th>206</th><th>207</th><th>208</th><th>209</th><th>210</th><th>211</th><th>212</th><th>213</th><th>214</th><th>215</th><th>216</th><th>217</th><th>218</th><th>219</th><th>220</th><th>221</th><th>222</th><th>223</th><th>224</th><th>225</th><th>226</th><th>227</th><th>228</th><th>229</th><th>230</th><th>231</th><th>232</th><th>233</th><th>234</th><th>235</th><th>236</th><th>237</th><th>238</th><th>239</th><th>240</th><th>241</th><th>242</th><th>243</th><th>244</th><th>245</th></tr><tr class=\"sc-site\"><th class=\"lbl\">Site code:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>20</td><td>19</td><td>18</td><td>17</td><td>16</td><td>15</td><td>14</td><td>13</td><td>12</td><td>11</td><td>10</td><td>9</td><td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr><tr class=\"sc-card\"><th class=\"lbl\">Card number:</th><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td><td class=\"e\"></td></tr></table></div>"};
-function nkey(s){return (s||'').toLowerCase().replace(/&amp;/g,'&').replace(/[^a-z0-9]/g,'');}
-function detailTbl(f){
- var st=specType(f);
- if(!st){ var d=DETAIL[nkey(f.n)]; return d?('<div class="detailwrap"><div class="detail-h">Bit layout table (reference)</div>'+d+'</div>'):''; }
- if(!f.lay) return '';
- var pos=0,rows='';
- f.lay.forEach(function(seg){var label=seg[0],len=seg[1],start=pos+1,end=pos+len;pos+=len;var c=COL[label]||'#95a5a6';rows+='<tr><td class="fld" style="background:'+c+'">'+lbl(label)+'</td><td>'+(len>1?(start+'\u2013'+end):start)+'</td><td>'+len+'</td></tr>';});
- return '<div class="detailwrap"><div class="detail-h">Bit layout table (positions 1\u2013'+f.b+', generated from the verified definition)</div><table class="fldmap"><tr><th>Field</th><th>Bit(s)</th><th>Width</th></tr>'+rows+'</table></div>';
-}
-
-</script><script>
-var F=[{b:12,n:"CASI F/2F 12 Digit Magstripe",spec:mk(12,[{name:'card',len:12}],false,false),lay:[["card",12]]},
-{b:13,n:"Midas",spec:mk(13,[{name:'site',len:6},{name:'card',len:4}],false,false),lay:[["site",6],["card",4],["?",3]]},
-{b:15,n:"Tecom Swipe",spec:mk(15,[{name:'site',len:6},{name:'card',len:6}],false,false),lay:[["site",6],["card",6],["?",3]]},
-{b:26,n:"Standard 26bit - (H10301)",spec:mk(26,[{name:'fc',len:8},{name:'cn',len:16}],true,true),lay:[["E",1],["fc",8],["cn",16],["O",1]]},
-{b:26,n:"Indala 26bit",spec:mk(26,[{name:'site',len:12},{name:'card',len:12}],true,true),lay:[["E",1],["site",12],["card",12],["O",1]]},
-{b:27,n:"Indala 27bit",spec:mk(27,[{name:'site',len:13},{name:'card',len:14}],false,false),lay:[["site",13],["card",14]]},
-{b:27,n:"Indala ASC 27bit",spec:null,lay:[["fc",13],["card",14]]},
-{b:27,n:"Tecom",spec:null,lay:[["fc",11],["card",16]]},
-{b:28,n:"2804 Wiegand",spec:mk(28,[{name:'fc',len:8},{name:'card',len:15}],true,true),lay:[["E",1],["fc",8],["card",15],["O2",1],["O",3]]},
-{b:29,n:"Indala 29bit",spec:mk(29,[{name:'site',len:13},{name:'card',len:16}],false,false),lay:[["site",13],["card",16]]},
-{b:30,n:"ATS Wiegand 30bit",spec:mk(30,[{name:'site',len:12},{name:'card',len:16}],true,true),lay:[["E",1],["site",12],["card",16],["O",1]]},
-{b:31,n:"HID ADT 31bit",spec:mk(31,[{name:'fc',len:4},{name:'card',len:23}],false,false),lay:[["?",1],["fc",4],["card",23],["?",3]]},
-{b:32,n:"ATS Wiegand 32bit",spec:mk(32,[{name:'site',len:13},{name:'card',len:17}],true,true),lay:[["E",1],["site",13],["card",17],["O",1]]},
-{b:32,n:"Indala/Kantech KSF",spec:mk(32,[{name:'site',len:8},{name:'card',len:16}],false,false),lay:[["site",8],["card",16],["?",8]]},
-{b:32,n:"K32",spec:mk(32,[{name:'site',len:8},{name:'card',len:16},{name:'issue',len:6}],true,true),lay:[["E",1],["site",8],["card",16],["issue",6],["O",1]]},
-{b:32,n:"Wiegand 32bit",spec:mk(32,[{name:'site',len:12},{name:'card',len:16}],false,false),lay:[["site",12],["card",16],["?",4]]},
-{b:32,n:"HID 32bit Hewlett-Packard",spec:mk(32,[{name:'fc',len:12},{name:'card',len:18}],false,false),lay:[["?",1],["fc",12],["card",18],["?",1]]},
-{b:32,n:"HID Check Point 32bit",spec:mk(32,[{name:'card',len:24}],false,false),lay:[["card",24],["?",8]]},
-{b:32,n:"4byte CSN 32bit",spec:'csn32',lay:[["csn",32]]},
-{b:32,n:"32-B",spec:mk(32,[{name:'fc',len:14},{name:'card',len:16}],true,true),lay:[["E",1],["fc",14],["card",16],["O",1]]},
-{b:32,n:"Kastle",spec:null,lay:[["E",1],["site",8],["card",16],["issue",5],["one",1],["O",1]]},
-{b:33,n:"Indala 33bit (DSX)",spec:mk(33,[{name:'site',len:7},{name:'card',len:24}],false,false),lay:[["site",7],["card",24],["?",2]]},
-{b:33,n:"HID 33bit - (D10202)",spec:mk(33,[{name:'site',len:7},{name:'card',len:24}],true,true),lay:[["E",1],["site",7],["card",24],["O",1]]},
-{b:33,n:"RS2-HID F/C 3 33bit - (R901592C)",spec:mk(33,[{name:'site',len:2},{name:'card',len:27}],true,true),lay:[["E",1],["site",2],["card",27],["?",2],["O",1]]},
-{b:34,n:"HID Standard 34bit - (H10306)",spec:mk(34,[{name:'site',len:16},{name:'card',len:16}],true,true),lay:[["E",1],["site",16],["card",16],["O",1]]},
-{b:34,n:"Indala 34bit Optus",spec:mk(34,[{name:'site',len:11},{name:'card',len:16}],false,false),lay:[["site",11],["card",16],["?",7]]},
-{b:34,n:"Cardkey Smartpass",spec:mk(34,[{name:'site',len:13},{name:'card',len:16},{name:'issue',len:3}],false,false),lay:[["site",13],["card",16],["issue",3],["?",2]]},
-{b:34,n:"HID 34bit - (N10002)",spec:mk(34,[{name:'site',len:8},{name:'card',len:16}],false,false),lay:[["site",8],["card",16],["?",10]]},
-{b:34,n:"BQT 34bit",spec:mk(34,[{name:'fc',len:8},{name:'card',len:24}],true,true),lay:[["E",1],["fc",8],["card",24],["O",1]]},
-{b:35,n:"HID 35bit Corporate 1000",spec:null,lay:[["O",1],["E",1],["co",12],["card",20],["O2",1]]},
-{b:36,n:"HID 36bit Siemens",spec:mk(36,[{name:'site',len:18},{name:'card',len:16}],true,true),lay:[["O",1],["site",18],["card",16],["E",1]]},
-{b:36,n:"Chubb 36bit",spec:mk(36,[{name:'site',len:14},{name:'card',len:16}],false,false),lay:[["site",14],["card",16],["?",6]]},
-{b:36,n:"HID 36bit Inner Range",spec:mk(36,[{name:'site',len:12},{name:'card',len:16}],false,false),lay:[["site",12],["card",16],["?",8]]},
-{b:36,n:"HID Simplex 36bit",spec:mk(36,[{name:'site',len:8},{name:'card',len:24}],false,true),lay:[["O",1],["site",8],["card",24],["issue",2],["O2",1]]},
-{b:37,n:"HID Clock & Data - (H10320)",spec:null,lay:[["one",1],["card",32],["E",1],["O",1],["E2",1],["E",1]]},
-{b:36,n:"36bit test",spec:mk(36,[{name:'site',len:18},{name:'card',len:16}],true,true),lay:[["E",1],["site",18],["card",16],["O",1]]},
-{b:37,n:"HID Farpointe 37bit with Site Code - (H10304)",spec:mk(37,[{name:'site',len:16},{name:'card',len:19}],true,true),lay:[["E",1],["site",16],["card",19],["O",1]]},
-{b:37,n:"HID 37 Bit (H10302)",spec:mk(37,[{name:'card',len:35}],true,true),lay:[["E",1],["card",35],["O",1]]},
-{b:37,n:"HID generic 37bit",spec:mk(37,[{name:'card',len:32}],true,true),lay:[["E",1],["E2",1],["card",32],["one",1],["O",1],["?",1]]},
-{b:34,n:"AWID RS2 34bit",spec:mk(34,[{name:'fc',len:8},{name:'card',len:24}],true,true),lay:[["E",1],["fc",8],["card",24],["O",1]]},
-{b:36,n:"Keyscan C15001 36bit",spec:mk(36,[{name:'oem',len:10},{name:'site',len:8},{name:'card',len:16}],true,true),lay:[["E",1],["oem",10],["site",8],["card",16],["O",1]]},
-{b:37,n:"PointGuard MDI 37bit",spec:mk(37,[{name:'site',len:4},{name:'card',len:29}],true,true),lay:[["E",1],["site",4],["card",29],["O",1],["?",2]]},
-{b:38,n:"BQT 38bit",spec:mk(38,[{name:'fc',len:13},{name:'card',len:19},{name:'issue',len:4}],true,true),lay:[["E",1],["fc",13],["card",19],["issue",4],["O",1]]},
-{b:38,n:"ISCS 38bit",spec:mk(38,[{name:'site',len:10},{name:'card',len:22}],true,true),lay:[["E",1],["site",10],["card",22],["one",4],["O",1]]},
-{b:39,n:"Pyramid Wiegand Format",spec:mk(39,[{name:'fc',len:17},{name:'card',len:20}],true,true),lay:[["E",1],["fc",17],["card",20],["O",1]]},
-{b:40,n:"HID 40bit Honeywell - (P10001)",spec:null,lay:[["one",4],["fc",12],["card",16],["xor",8]]},
-{b:40,n:"Casi-Rusco 40bit",spec:mk(40,[{name:'card',len:38}],false,false),lay:[["card",38],["?",2]]},
-{b:40,n:"XceedID RS2 40bit",spec:mk(40,[{name:'site',len:10},{name:'card',len:28}],true,true),lay:[["E",1],["site",10],["card",28],["O",1]]},
-{b:42,n:"Lenel",spec:mk(42,[{name:'site',len:14},{name:'card',len:12}],true,true),lay:[["E",1],["site",14],["card",12],["O",1],["?",14]]},
-{b:46,n:"DCAC",spec:mk(46,[{name:'site',len:14},{name:'card',len:24}],false,false),lay:[["site",14],["card",24],["?",8]]},
-{b:48,n:"HID 48bit Corporate 1000 - (H2004064)",spec:null,lay:[["E",1],["co",22],["card",23],["O",1],["O2",1]]},
-{b:56,n:"Inner Range SIFER 56bit - (I941747A)",spec:mk(56,[{name:'site',len:24},{name:'card',len:32}],false,false),lay:[["site",24],["card",32]]},
-{b:56,n:"7byte CSN 56bit",spec:'csn56',lay:[["csn",56]]},
-{b:56,n:"iCLASS truncated CSN 56bit",spec:'csn56',lay:[["csn",56]]},
-{b:64,n:"8byte iCLASS CSN 64bit",spec:'csn64',lay:[["csn",64]]},
-{b:80,n:"10byte CSN 80bit",spec:'csn80',lay:[["csn",80]]},
-{b:58,n:"TWIC / CAC Wiegand 58 bit format",spec:null,lay:null},
-{b:75,n:"75bit PIV",spec:null,lay:null},
-{b:75,n:"pivClass 75bit",spec:null,lay:null},
-{b:83,n:"TWIC / CAC Wiegand 83-bit format",spec:null,lay:null},
-{b:200,n:"PIV 200bit FASC-N",spec:null,lay:null},
-{b:64,n:"TWIC / CAC WIEGAND 64-BIT FORMAT (BCD)",spec:null,lay:null},
-{b:64,n:"TWIC / CAC WIEGAND 56-BIT FORMAT(WITHOUT PARITY) WITH TRANSACTION STATUS MESSAGES (TOTAL OF 64 BITS)",spec:null,lay:null},
-{b:91,n:"TWIC / CAC WIEGAND 83-BIT FORMAT WITH TRANSACTION STATUS MESSAGES (TOTAL OF 91 BITS)",spec:null,lay:null},
-{b:107,n:"107BIT: 75BIT PIV + 32BIT HMAC",spec:null,lay:null},
-{b:128,n:"PIV-I 128BIT",spec:null,lay:null},
-{b:200,n:"PIV 200BIT",spec:null,lay:null},
-{b:200,n:"200BIT FASC-N WITH EMBEDDED HMAC",spec:null,lay:null},
-{b:200,n:"200BIT FASC-N WITH EMBEDDED EXP",spec:null,lay:null},
-{b:245,n:"245BIT FASC-N WITH APPENDED EXP",spec:null,lay:null},
-{b:36,n:"HID Simplex Grinnell 36bit",spec:null,lay:[["O",1],["fc",8],["E",1],["E2",1],["card",24],["?",1]]},
-{b:37,n:"HID P10004 37bit",spec:null,lay:[["?",1],["fc",13],["card",18],["?",5]]},
-{b:40,n:"Verkada 40bit",spec:null,lay:[["E",1],["fc",10],["card",28],["E2",1]]},
-{b:40,n:"Bundy TimeClock 40bit",spec:null,lay:[["oem",7],["fc",12],["card",19],["?",1],["O",1]]},
-{b:46,n:"HID H800002 46bit",spec:null,lay:[["E",1],["fc",14],["card",30],["O",1]]},
-{b:56,n:"Avigilon 56bit",spec:null,lay:[["E",1],["fc",20],["card",34],["O",1]]},
-{b:26,n:"Tecom 26bit",spec:null,lay:[["E",1],["fc",8],["card",16],["O",1]]},
-{b:37,n:"Cansec C37 37bit",spec:null,lay:[["E",1],["one",7],["fc",12],["card",16],["O",1]]},
-{b:42,n:"DEF CON RFCTF 42bit",spec:null,lay:[["E",1],["fc",16],["issue",4],["card",20],["O",1]]},
-{b:55,n:"WatchNET 55bit",spec:null,lay:[["E",1],["fc",21],["card",32],["O",1]]}
-];
+</script>
+<script>
+/* Turns FORMATS (src/formats.json) into F, the list the rest of the page uses. */
+/* "1-3,7" -> [1,2,3,7] */
+function bitList(s){var o=[];s.split(',').forEach(function(p){var r=p.split('-').map(Number);for(var i=r[0];i<=r[r.length-1];i++)o.push(i);});return o;}
+/* Layout of a format whose field bits are scattered over the frame. */
+function ownersLay(total, groups){var own=new Array(total).fill('?');groups.forEach(function(g){g.bits.forEach(function(i){own[i]=g.name;});});var lay=[],cur=null,n=0;for(var i=0;i<total;i++){if(own[i]===cur)n++;else{if(cur)lay.push([cur,n]);cur=own[i];n=1;}}if(cur)lay.push([cur,n]);return lay;}
 /* normalize spec: string codes -> handled specially */
 function specType(f){ if(f.spec==='csn32')return {csn:32}; if(f.spec==='csn56')return {csn:56}; if(f.spec==='csn64')return {csn:64}; if(f.spec==='csn80')return {csn:80}; if(f.spec==='c1000')return {c1000:true}; return f.spec; }
 
@@ -369,41 +1038,48 @@ function specFromLay(lay){
  }
  return {total:total,fields:fields,parities:parities,parityKnown:parityKnown,extraParity:(evens.length+odds.length)>0&&!parityKnown};
 }
-/* override hand-authored specs with layout-derived ones (csn* and 35-bit c1000 keep special handling) */
-F.forEach(function(f){ if(typeof f.spec==='string')return; if(f.lay)f.spec=specFromLay(f.lay); });
-/* Authoritative field+parity definitions transcribed from the Proxmark3 (Iceman) reference client
-   (client/src/wiegand_formats.c). These override the heuristic layout so parity coverage and field
-   positions match the reference exactly; such formats are marked verified. */
-var AUTH={"HID 37 Bit (H10302)":{"total":37,"fields":[{"name":"card","start":1,"len":35}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]},{"pos":36,"type":"odd","cover":[18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35]}],"lay":[["E",1],["card",35],["O",1]]},"HID Farpointe 37bit with Site Code - (H10304)":{"total":37,"fields":[{"name":"fc","start":1,"len":16},{"name":"card","start":17,"len":19}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]},{"pos":36,"type":"odd","cover":[18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35]}],"lay":[["E",1],["fc",16],["card",19],["O",1]]},"HID 33bit - (D10202)":{"total":33,"fields":[{"name":"fc","start":1,"len":7},{"name":"card","start":8,"len":24}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},{"pos":32,"type":"odd","cover":[16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31]}],"lay":[["E",1],["fc",7],["card",24],["O",1]]},"HID 34bit - (N10002)":{"total":34,"fields":[{"name":"fc","start":1,"len":16},{"name":"card","start":17,"len":16}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},{"pos":33,"type":"even","cover":[17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]}],"lay":[["E",1],["fc",16],["card",16],["E2",1]]},"BQT 34bit":{"total":34,"fields":[{"name":"fc","start":1,"len":8},{"name":"card","start":9,"len":24}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},{"pos":33,"type":"odd","cover":[17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]}],"lay":[["E",1],["fc",8],["card",24],["O",1]]},"BQT 38bit":{"total":38,"fields":[{"name":"fc","start":24,"len":13},{"name":"card","start":1,"len":19},{"name":"issue","start":20,"len":4}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]},{"pos":37,"type":"odd","cover":[19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36]}],"lay":[["E",1],["card",19],["issue",4],["fc",13],["O",1]]},"HID 36bit Siemens":{"total":36,"fields":[{"name":"fc","start":1,"len":18},{"name":"card","start":19,"len":16}],"parities":[{"pos":0,"type":"odd","cover":[1,3,4,6,7,9,10,12,13,15,16,18,19,21,22,24,25,27,28,30,31,33,34]},{"pos":35,"type":"even","cover":[1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23,25,26,28,29,31,32,34]}],"lay":[["O",1],["fc",18],["card",16],["E",1]]},"ATS Wiegand 30bit":{"total":30,"fields":[{"name":"fc","start":1,"len":12},{"name":"card","start":13,"len":16}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12]},{"pos":29,"type":"odd","cover":[13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28]}],"lay":[["E",1],["fc",12],["card",16],["O",1]]},"Kastle":{"total":32,"fixed":[{"val":1,"start":1,"len":1}],"fields":[{"name":"issue","start":2,"len":5},{"name":"fc","start":7,"len":8},{"name":"card","start":15,"len":16}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},{"pos":31,"type":"odd","cover":[14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]}],"lay":[["E",1],["?",1],["issue",5],["fc",8],["card",16],["O",1]]},"Keyscan C15001 36bit":{"total":36,"fields":[{"name":"oem","start":1,"len":10},{"name":"fc","start":11,"len":8},{"name":"card","start":19,"len":16}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]},{"pos":35,"type":"odd","cover":[18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34]}],"lay":[["E",1],["oem",10],["fc",8],["card",16],["O",1]]},"PointGuard MDI 37bit":{"total":37,"fields":[{"name":"fc","start":3,"len":4},{"name":"card","start":7,"len":29}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]},{"pos":36,"type":"odd","cover":[18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35]}],"lay":[["E",1],["?",2],["fc",4],["card",29],["O",1]]},"ISCS 38bit":{"total":38,"fields":[{"name":"fc","start":5,"len":10},{"name":"card","start":15,"len":22},{"name":"oem","start":1,"len":4}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]},{"pos":37,"type":"odd","cover":[19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36]}],"lay":[["E",1],["oem",4],["fc",10],["card",22],["O",1]]},"Pyramid Wiegand Format":{"total":39,"fields":[{"name":"fc","start":1,"len":17},{"name":"card","start":18,"len":20}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]},{"pos":38,"type":"odd","cover":[19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37]}],"lay":[["E",1],["fc",17],["card",20],["O",1]]}};
-var AUTH6={"Verkada 40bit":{"total":40,"fields":[{"name":"fc","start":1,"len":10},{"name":"card","start":11,"len":28}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10]},{"pos":39,"type":"even","cover":[11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38]}],"lay":[["E",1],["fc",10],["card",28],["E2",1]]},"Avigilon 56bit":{"total":56,"fields":[{"name":"fc","start":1,"len":20},{"name":"card","start":21,"len":34}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27]},{"pos":55,"type":"odd","cover":[28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54]}],"lay":[["E",1],["fc",20],["card",34],["O",1]]},"HID P10004 37bit":{"total":37,"fields":[{"name":"fc","start":1,"len":13},{"name":"card","start":14,"len":18}],"parities":[],"lay":[["?",1],["fc",13],["card",18],["?",5]]},"HID H800002 46bit":{"total":46,"fields":[{"name":"fc","start":1,"len":14},{"name":"card","start":15,"len":30}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44]},{"pos":45,"type":"odd","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44]}],"lay":[["E",1],["fc",14],["card",30],["O",1]]},"Bundy TimeClock 40bit":{"total":40,"fields":[{"name":"oem","start":0,"len":7},{"name":"fc","start":7,"len":12},{"name":"card","start":19,"len":19}],"parities":[{"pos":39,"type":"odd","cover":[19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37]}],"lay":[["oem",7],["fc",12],["card",19],["?",1],["O",1]]},"HID Simplex Grinnell 36bit":{"total":36,"fields":[{"name":"fc","start":1,"len":8},{"name":"card","start":11,"len":24}],"parities":[{"pos":0,"type":"odd","cover":[1,2,4,5,7,8,12,13,15,16,18,19,21,22,24,25,27,28,30,31,33,34]},{"pos":9,"type":"even","cover":[2,3,5,6,8,11,13,14,16,17,19,20,22,23,25,26,28,29,31,32,34,35]},{"pos":10,"type":"even","cover":[1,3,4,6,7,11,12,14,15,17,18,20,21,23,24,26,27,29,30,32,33,35]}],"lay":[["O",1],["fc",8],["E",1],["E2",1],["card",24],["?",1]]}};
-Object.assign(AUTH,AUTH6);
-var AUTH9={"Indala 26bit":{"total":26,"fields":[{"name":"fc","start":1,"len":12},{"name":"card","start":13,"len":12}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12]},{"pos":25,"type":"odd","cover":[13,14,15,16,17,18,19,20,21,22,23,24]}],"lay":[["E",1],["fc",12],["card",12],["O",1]]},"Indala 27bit":{"total":27,"fields":[{"name":"fc","start":0,"len":13},{"name":"card","start":13,"len":14}],"parities":[],"lay":[["fc",13],["card",14]]},"Indala 29bit":{"total":29,"fields":[{"name":"fc","start":0,"len":13},{"name":"card","start":13,"len":16}],"parities":[],"lay":[["fc",13],["card",16]]},"HID Check Point 32bit":{"total":32,"fields":[{"name":"card","start":1,"len":24}],"parities":[],"lay":[["?",1],["card",24],["?",7]]},"Indala/Kantech KSF":{"total":32,"fields":[{"name":"fc","start":7,"len":8},{"name":"card","start":15,"len":16}],"parities":[],"lay":[["?",7],["fc",8],["card",16],["?",1]]},"Wiegand 32bit":{"total":32,"fields":[{"name":"fc","start":4,"len":12},{"name":"card","start":16,"len":16}],"parities":[],"lay":[["?",4],["fc",12],["card",16]]},"Indala 34bit Optus":{"total":34,"fields":[{"name":"card","start":1,"len":16},{"name":"fc","start":22,"len":11}],"parities":[],"lay":[["?",1],["card",16],["?",5],["fc",11],["?",1]]},"Cardkey Smartpass":{"total":34,"fields":[{"name":"fc","start":1,"len":13},{"name":"issue","start":14,"len":3},{"name":"card","start":17,"len":16}],"parities":[],"lay":[["?",1],["fc",13],["issue",3],["card",16],["?",1]]},"Casi-Rusco 40bit":{"total":40,"fields":[{"name":"card","start":1,"len":38}],"parities":[],"lay":[["?",1],["card",38],["?",1]]}};
-Object.assign(AUTH,AUTH9);
-var AUTHX={"HID 35bit Corporate 1000": {"total": 35, "fields": [{"name": "co", "start": 2, "len": 12}, {"name": "card", "start": 14, "len": 20}], "parities": [{"pos": 1, "type": "even", "cover": [2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 27, 29, 30, 32, 33]}, {"pos": 34, "type": "odd", "cover": [1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32]}, {"pos": 0, "type": "odd", "cover": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]}], "lay": [["O", 1], ["E", 1], ["co", 12], ["card", 20], ["O2", 1]]}, "HID 48bit Corporate 1000 - (H2004064)": {"total": 48, "fields": [{"name": "co", "start": 2, "len": 22}, {"name": "card", "start": 24, "len": 23}], "parities": [{"pos": 1, "type": "even", "cover": [3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19, 21, 22, 24, 25, 27, 28, 30, 31, 33, 34, 36, 37, 39, 40, 42, 43, 45, 46]}, {"pos": 47, "type": "odd", "cover": [2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 27, 29, 30, 32, 33, 35, 36, 38, 39, 41, 42, 44, 45]}, {"pos": 0, "type": "odd", "cover": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]}], "lay": [["O", 1], ["E", 1], ["co", 22], ["card", 23], ["O2", 1]]}, "HID Simplex 36bit": {"total": 36, "fields": [{"name": "fc", "start": 1, "len": 8}, {"name": "issue", "start": 9, "len": 2}, {"name": "card", "start": 11, "len": 24}], "parities": [{"pos": 0, "type": "odd", "cover": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]}, {"pos": 35, "type": "odd", "cover": [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]}], "lay": [["O", 1], ["fc", 8], ["issue", 2], ["card", 24], ["O2", 1]]}, "2804 Wiegand": {"total": 28, "fields": [{"name": "fc", "start": 4, "len": 8}, {"name": "card", "start": 12, "len": 15}], "parities": [{"pos": 2, "type": "odd", "cover": [4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26]}, {"pos": 0, "type": "even", "cover": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]}, {"pos": 27, "type": "odd", "cover": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]}], "lay": [["E", 1], ["?", 1], ["O", 1], ["?", 1], ["fc", 8], ["card", 15], ["O2", 1]]}, "HID generic 37bit": {"total": 37, "fields": [{"name": "card", "start": 4, "len": 32}], "fixed": [{"val": 1, "start": 36, "len": 1}], "parities": [{"pos": 0, "type": "even", "cover": [4, 8, 12, 16, 20, 24, 28, 32]}, {"pos": 2, "type": "odd", "cover": [6, 10, 14, 18, 22, 26, 30, 34]}, {"pos": 3, "type": "even", "cover": [7, 11, 15, 19, 23, 27, 31, 35]}], "lay": [["E", 1], ["?", 1], ["O", 1], ["E2", 1], ["card", 32], ["one", 1]]}};Object.assign(AUTH,AUTHX);
-/* Added in v1.5 from Proxmark3 7e1e995 (2026-12-26). bcd fields hold one decimal digit per 4 bits. */
-var AUTH15={"HID Clock & Data - (H10320)":{"total":37,"fields":[{"name":"card","start":1,"len":32,"bcd":true}],"fixed":[{"val":1,"start":0,"len":1}],"parities":[{"pos":33,"type":"even","cover":[1,5,9,13,17,21,25,29]},{"pos":34,"type":"odd","cover":[2,6,10,14,18,22,26,30]},{"pos":35,"type":"even","cover":[3,7,11,15,19,23,27,31]},{"pos":36,"type":"even","cover":[4,8,12,16,20,24,28,32]}],"lay":[["one",1],["card",32],["E",1],["O",1],["E2",1],["E",1]]},"Tecom 26bit":{"total":26,"fields":[{"name":"fc","start":1,"len":8},{"name":"card","start":9,"len":16}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12]},{"pos":25,"type":"odd","cover":[13,14,15,16,17,18,19,20,21,22,23,24]}],"lay":[["E",1],["fc",8],["card",16],["O",1]]},"Cansec C37 37bit":{"total":37,"fields":[{"name":"fc","start":8,"len":12},{"name":"card","start":20,"len":16}],"fixed":[{"val":40,"start":1,"len":7}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]},{"pos":36,"type":"odd","cover":[18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35]}],"lay":[["E",1],["one",7],["fc",12],["card",16],["O",1]]},"DEF CON RFCTF 42bit":{"total":42,"fields":[{"name":"fc","start":1,"len":16},{"name":"issue","start":17,"len":4},{"name":"card","start":21,"len":20}],"parities":[{"pos":0,"type":"even","cover":[2,4,6,8,10,12,14,16,18,20]},{"pos":41,"type":"odd","cover":[21,23,25,27,29,31,33,35,37,39]}],"lay":[["E",1],["fc",16],["issue",4],["card",20],["O",1]]},"WatchNET 55bit":{"total":55,"fields":[{"name":"fc","start":1,"len":21},{"name":"card","start":22,"len":32}],"parities":[{"pos":0,"type":"even","cover":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27]},{"pos":54,"type":"odd","cover":[27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53]}],"lay":[["E",1],["fc",21],["card",32],["O",1]]}};
-Object.assign(AUTH,AUTH15);
-F.forEach(function(f){ if(AUTH[f.n]){ var a=AUTH[f.n]; f.spec={total:a.total,fields:a.fields,parities:a.parities,fixed:a.fixed||[],computed:a.computed||[],parityKnown:true,extraParity:false}; f.lay=a.lay; f.status='verified'; } });
-/* H10301 and H10306 already match the reference (clean even-width parity split) */
-['Standard 26bit - (H10301)','HID Standard 34bit - (H10306)'].forEach(function(nm){var f=F.find(function(x){return x.n===nm;});if(f)f.status='verified';});
-/* classify remaining formats: verified | documented | approximate | reference */
-F.forEach(function(f){ if(f.status)return; var st=specType(f); if(!st||!f.lay){f.status='reference';return;} if(st.csn||st.c1000){f.status='documented';return;} if(st.extraParity){f.status='approximate';return;} f.status='documented'; });
-/* Documented layouts whose wire format is not a straight field pack. Kept Documented: checked against Proxmark, but not the simple parity convention. */
-(function(){
- function ownersLay(total, groups){var own=new Array(total).fill('?');groups.forEach(function(g){g.bits.forEach(function(i){own[i]=g.name;});});var lay=[],cur=null,n=0;for(var i=0;i<total;i++){if(own[i]===cur)n++;else{if(cur)lay.push([cur,n]);cur=own[i];n=1;}}if(cur)lay.push([cur,n]);return lay;}
- var ascFc=[9,4,6,5,0,7,19,8,10,16,24,12,22], ascCn=[26,1,3,15,14,17,20,13,25,2,18,21,11,23];
- var tcFc=[15,19,24,23,22,18,6,10,14,3,2], tcCn=[0,1,13,12,9,26,20,16,17,21,25,7,8,11,4,5];
- var FIX={
-  "HID 40bit Honeywell - (P10001)":{total:40,fields:[{name:'fc',start:4,len:12},{name:'card',start:16,len:16}],fixed:[{val:0xF,start:0,len:4}],computed:[{name:'xor',start:32,len:8,xorRanges:[[0,8],[8,8],[16,8],[24,8]]}],parities:[],lay:[["one",4],["fc",12],["card",16],["xor",8]],note:'Leading nibble is fixed at 0xF. The last byte is the XOR of the four preceding bytes (Proxmark P10001), computed rather than entered.'},
-  "Indala ASC 27bit":{total:27,fields:[{name:'fc',len:13,bits:ascFc},{name:'card',len:14,bits:ascCn}],parities:[],lay:ownersLay(27,[{name:'fc',bits:ascFc},{name:'card',bits:ascCn}]),note:'Facility and card bits are scrambled across the frame (Proxmark indasc27), not packed as two linear fields.'},
-  "Tecom":{total:27,fields:[{name:'fc',len:11,bits:tcFc},{name:'card',len:16,bits:tcCn}],parities:[],lay:ownersLay(27,[{name:'fc',bits:tcFc},{name:'card',bits:tcCn}]),note:'An 11-bit facility code and a 16-bit card number are scrambled across the frame (Proxmark Tecom27).'}
- };
- F.forEach(function(f){var d=FIX[f.n];if(!d)return;f.b=d.total;f.lay=d.lay;f.note=d.note;f.spec={total:d.total,fields:d.fields,parities:d.parities,fixed:d.fixed||[],computed:d.computed||[],parityKnown:false,extraParity:false};f.status='documented';});
- [{n:'HID Simplex Grinnell 36bit',note:'Proxmark S12906b accepts facility code 217 only and rejects every other facility code.'},{n:'Keyscan C15001 36bit',note:'Proxmark C15001 stores OEM 0 as 900. A blank or zero OEM is encoded as 900, and the clone command includes --oem 900.'},{n:'HID Clock & Data - (H10320)',note:'The card number is eight BCD digits (0\u201399999999), four bits per digit. The first bit is fixed at 1 and the last four bits are column parity.'},{n:'HID 34bit - (N10002)',note:'Both parity bits are even. Proxmark used odd for the last bit until 19 December 2026, when factory-programmed cards showed it is even. Older Proxmark clients still use odd.'},{n:'Cansec C37 37bit',note:'Bits 2\u20138 are fixed at 40 (the OEM code Proxmark requires).'},{n:'Tecom 26bit',note:'The same layout as H10301, seen on Tecom Hitag 2 cards.'},{n:'DEF CON RFCTF 42bit',note:'Made for the DEF CON RF CTF (Proxmark Defcon32). Each parity bit covers every other bit of its half.'},{n:'HID ADT 31bit',note:'Facility code starts at bit 2 (1-based). Bit 1 and the last three bits are unused (Proxmark ADT31).'},{n:'HID 32bit Hewlett-Packard',note:'Facility code starts at bit 2 (1-based) and is 12 bits, followed by an 18-bit card number. Bit 1 and bit 32 are unused (Proxmark HPP32).'}].forEach(function(x){var f=F.find(function(y){return y.n===x.n;});if(f)f.note=x.note;});
-})();
 
-
+var F=FORMATS.map(function(d){
+ var f={b:d.bits,n:d.name,status:d.status,spec:null,lay:d.layout||null,table:d.table};
+ if(d.note)f.note=d.note;
+ if(d.csn)f.spec='csn'+d.csn;
+ else if(d.fields){
+  f.spec={total:d.bits,fields:d.fields,fixed:d.fixed||[],computed:d.computed||[],parityKnown:d.status==='verified',extraParity:false,
+   parities:(d.parity||[]).map(function(p){return {pos:p.bit,type:p.type,cover:bitList(p.cover)};})};
+  if(!f.lay)f.lay=ownersLay(d.bits,d.fields);
+ }else if(f.lay)f.spec=specFromLay(f.lay);
+ return f;
+});
 F.sort(function(a,b){return a.b-b.b;});
+/* Proxmark's name for a format, used in clone commands. */
+var PM3={};
+FORMATS.forEach(function(d){if(d.proxmark)PM3[d.name]=d.proxmark;});
+
+/* Bit table of a reference format. A cell run "2:1-14" puts 1 to 14 in the cells from bit 2 on; "1:*" marks a parity bit. */
+function refTable(f){
+ var head='',i;for(i=1;i<=f.b;i++)head+='<th>'+i+'</th>';
+ var rows=f.table.map(function(r){
+  var c=new Array(f.b).fill('<td class="e"></td>');
+  r.cells.split(' ').forEach(function(run){
+   var at=run.split(':'),pos=+at[0]-1;
+   if(at[1]==='*'){c[pos]='<td class="p">*</td>';return;}
+   var ends=at[1].split('-').map(Number),a=ends[0],b=ends[ends.length-1],step=b<a?-1:1;
+   for(var k=0;k<=Math.abs(b-a);k++)c[pos+k]='<td>'+(a+k*step)+'</td>';
+  });
+  return '<tr class="sc-'+r.color+'"><th class="lbl">'+r.label+'</th>'+c.join('')+'</tr>';
+ }).join('');
+ return '<div class="scroll"><table class="tg"><tr><th class="lbl">Bits:</th>'+head+'</tr>'+rows+'</table></div>';
+}
+function detailTbl(f){
+ var st=specType(f);
+ if(!st){ return f.table?('<div class="detailwrap"><div class="detail-h">Bit layout table (reference)</div>'+refTable(f)+'</div>'):''; }
+ if(!f.lay) return '';
+ var pos=0,rows='';
+ f.lay.forEach(function(seg){var label=seg[0],len=seg[1],start=pos+1,end=pos+len;pos+=len;var c=COL[label]||'#95a5a6';rows+='<tr><td class="fld" style="background:'+c+'">'+lbl(label)+'</td><td>'+(len>1?(start+'\u2013'+end):start)+'</td><td>'+len+'</td></tr>';});
+ return '<div class="detailwrap"><div class="detail-h">Bit layout table (positions 1\u2013'+f.b+', generated from the verified definition)</div><table class="fldmap"><tr><th>Field</th><th>Bit(s)</th><th>Width</th></tr>'+rows+'</table></div>';
+}
+</script>
+<script>
 var secWrap=document.getElementById('sections'), toc=document.getElementById('toc');
 function sid(i){return 'f'+i;}
 
@@ -497,7 +1173,8 @@ selA.onchange=drawCompare; selB.onchange=drawCompare; drawCompare();
 var links=Array.from(toc.querySelectorAll('a'));
 if(typeof IntersectionObserver==='function'){var obs=new IntersectionObserver(function(entries){entries.forEach(function(e){if(e.isIntersecting){var id=e.target.id;links.forEach(function(a){a.classList.toggle('active',a.getAttribute('href')==='#'+id);});}});},{rootMargin:'-8% 0px -85% 0px'});
 F.forEach(function(f,i){obs.observe(document.getElementById(sid(i)));});}
-</script><script>
+</script>
+<script>
 (function(){
  var MODHEX="cbdefghijklnrtuv";
  var hx=document.getElementById('cv_hex'),de=document.getElementById('cv_dec'),
@@ -563,7 +1240,6 @@ F.forEach(function(f,i){obs.observe(document.getElementById(sid(i)));});}
  function wcode(n){var m=n.match(/\(([A-Za-z0-9]+)\)/);return m?m[1]:'';}
  function famTool(n){n=n.toLowerCase();if(/indala/.test(n))return 'indala';if(/awid/.test(n))return 'awid';if(/pyramid/.test(n))return 'pyramid';if(/keri/.test(n))return 'keri';if(/paradox/.test(n))return 'paradox';if(/gallagher/.test(n))return 'gallagher';if(/viking/.test(n))return 'viking';return 'hid';}
  function rawHex(b){var h=bitsToBig(b).toString(16).toUpperCase();while(h.length<Math.ceil(b.length/4))h='0'+h;return h;}
- var PM3={"Standard 26bit - (H10301)":"H10301","Indala 26bit":"ind26","HID Simplex 36bit":"S12906","HID 33bit - (D10202)":"D10202","HID Standard 34bit - (H10306)":"H10306","HID 34bit - (N10002)":"N10002","HID 35bit Corporate 1000":"C1k35s","HID 48bit Corporate 1000 - (H2004064)":"C1k48s","HID 36bit Siemens":"Sie36","HID Clock & Data - (H10320)":"H10320","HID Farpointe 37bit with Site Code - (H10304)":"H10304","HID 37 Bit (H10302)":"H10302","HID generic 37bit":"HGen37","Cardkey Smartpass":"SMP34","HID 32bit Hewlett-Packard":"hpp32","HID Check Point 32bit":"hcp32","Wiegand 32bit":"wie32","PointGuard MDI 37bit":"MDI37","HID 40bit Honeywell - (P10001)":"P10001","Casi-Rusco 40bit":"Casi40","Keyscan C15001 36bit":"C15001","HID ADT 31bit":"ADT31","2804 Wiegand":"2804W","ATS Wiegand 30bit":"ATSW30","BQT 34bit":"bqt34","BQT 38bit":"bqt38","ISCS 38bit":"ISCS","Pyramid Wiegand Format":"pw39","Inner Range SIFER 56bit - (I941747A)":"IR56","Kastle":"Kastle","Verkada 40bit":"Verkada40","Avigilon 56bit":"Avig56","HID P10004 37bit":"P10004","HID H800002 46bit":"H800002","Bundy TimeClock 40bit":"BC40","HID Simplex Grinnell 36bit":"S12906b","Tecom 26bit":"Tecom26","Cansec C37 37bit":"C37","DEF CON RFCTF 42bit":"Defcon32","WatchNET 55bit":"WN55"};
  /* lf hid clone packs at most 48 Wiegand bits (Proxmark cmdlfhid.c). Wider formats get no command. */
  var HID_CLONE_MAX=48;
  /* Would Proxmark build this exact frame from the field values? Unnamed bits and fixed rules can make it differ. */
@@ -729,4 +1405,3 @@ document.getElementById('fpx_add').addEventListener('click',function(){
  goBtn.addEventListener('click',identify);})();
 </script>
 </body></html>
- 

@@ -2,6 +2,7 @@
    and exercise the calculator, parity tool, and identify paths. */
 const fs = require('fs');
 const path = require('path');
+const { createHash } = require('crypto');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
 const PAGE = path.join(__dirname, '..', 'rfid-rodeo.html');
@@ -38,6 +39,17 @@ function valsFor(st, v) {
   const { F, specType, encode, decode, constrainVals } = w;
   check('page loads without script errors', errs.length === 0, errs.join('; '));
   check('40 verified formats', F.filter((f) => f.status === 'verified').length === 40);
+
+  // jsdom does not enforce the policy, so check that it matches the page a browser would get.
+  const csp = w.document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
+  const scriptSrc = csp.match(/script-src ([^;]*)/)[1].split(' ');
+  const hashes = [...w.document.scripts].map((s) => "'sha256-" + createHash('sha256').update(s.textContent).digest('base64') + "'");
+  check('CSP allows exactly the scripts on the page', hashes.length > 0 && hashes.join() === scriptSrc.join());
+  check('CSP blocks everything else', /^default-src 'none';/.test(csp) && !/https?:|\*|connect-src|img-src/.test(csp), csp);
+  check('nothing on the page needs what the CSP blocks',
+    !w.document.querySelector('[src], link, iframe, object, embed, form') &&
+    ![...w.document.querySelectorAll('*')].some((e) => [...e.attributes].some((a) => /^on/i.test(a.name))));
+
   const footer = w.document.querySelector('footer').textContent;
   check('footer is v1.5', footer.includes('v1.5') && !footer.includes('v1.4'), footer.slice(0, 40));
   check('no 48-bit H10302/H10304 stubs', !F.some((f) => /37BIT|HUGHES ID/.test(f.n)));
@@ -235,7 +247,7 @@ function valsFor(st, v) {
   check('identify rejects both bits and hex', /Both Bits and Hex are filled in/.test(doc.getElementById('id_out').textContent), doc.getElementById('id_out').textContent);
 
   // The command must recreate the frame shown, whatever bits the payload holds.
-  const PM3 = Function('return ' + fs.readFileSync(PAGE, 'utf8').match(/var PM3=(\{.*?\});/)[1])();
+  const PM3 = w.PM3;
   const byCode = {};
   Object.keys(PM3).forEach((n) => { byCode[PM3[n]] = F.find((f) => f.n === n); });
   let seed = 1;

@@ -8,11 +8,27 @@ Maintained by [@connor-sec](https://github.com/connor-sec).
     <img src="rfid-rodeo-logo.jpg" alt="RFID Rodeo" width="400">
 </p>
 
+<p align="center">
+    <img src="rfid-rodeo-screenshot.png" alt="The H10301 calculator: facility 123 and card 4567 converted to a 26-bit frame, under a color-coded bit layout" width="800">
+</p>
+
 > **Download:** the latest single-file build is available from the [Releases](https://github.com/connor-sec/RFID_Rodeo/releases) page — one `.html` file, ready to open.
 
 ## Usage
 
 Open `rfid-rodeo.html` (v1.5) in any modern browser. That's it — no install, no server.
+
+The page carries a Content Security Policy that makes the browser enforce the offline promise: it refuses every network request the page could make, and runs only the scripts the page was built with. The one link in the footer still opens GitHub if you click it.
+
+### Check your download
+
+Releases after v1.5 include `SHA256SUMS.txt`. Put it in the same folder as the file you downloaded and run:
+
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+On Windows, run `Get-FileHash .\RFID-Rodeo-*.html` in PowerShell and compare the result with the line in `SHA256SUMS.txt`.
 
 ## Flipper Zero app
 
@@ -68,9 +84,21 @@ This project leans on that work directly: every format marked **Verified** has i
 
 A huge shout-out to Langston Clements & Dan Goga for their excellent DEF CON talk, [Flipping Locks — Remote Badge Cloning with the Flipper Zero and More](https://www.youtube.com/watch?v=ro-EkKjj_wc). Their research into how the Flipper Zero handles (and drops) Wiegand parity directly inspired and informed the Flipper ↔ Proxmark parity tool built into this page. Thank you both for sharing your work with the community.
 
+## Building
+
+`rfid-rodeo.html` is built from [`src/`](src/), so edit the files there and not the page itself. The card formats are in [`src/formats.json`](src/formats.json). You need Node.js, and nothing else:
+
+```bash
+node build.mjs
+```
+
+In `formats.json`, `layout` lists the segments of the frame in order with their widths. In `fields`, `fixed`, `computed` and `parity`, bit positions count from 0. Formats shown only for reference have a `table`, whose positions count from 1: `"2:1-14"` writes 1 to 14 starting at bit 2, and `"1:*"` marks a parity bit.
+
+To release, change `VERSION` in `build.mjs`, rebuild, update the version in the docs and in `tests/page.test.js`, and push a matching tag such as `v1.6`. GitHub then tests the page, builds the Flipper app, and drafts a release with both files and their checksums.
+
 ## Tests
 
-The page itself stays one offline file with no runtime dependencies. `tests/` checks it against Wiegand frames packed by Proxmark3 `wiegand_formats.c` (RFID Research Group / Iceman, commit `7e1e9959`, 2026-12-26). It also checks that every clone command recreates the frame it is shown with.
+The page itself stays one offline file with no runtime dependencies. `tests/` checks it against Wiegand frames packed by Proxmark3 `wiegand_formats.c` (RFID Research Group / Iceman, commit `7e1e9959`, 2026-12-26). It also checks that every clone command recreates the frame it is shown with, that the page matches `src/`, and that its Content Security Policy is intact.
 
 ```bash
 cd tests && npm install && npm test

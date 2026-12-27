@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="@@CSP@@">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>RFID Rodeo @@VERSION@@</title>
+<style>
+@@STYLE@@</style></head><body>
+<div id="dlgOverlay" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+<div id="dlgBox">
+<h2 id="dlgTitle">Authorized use only</h2>
+<div id="dlgBody">
+<p><strong>Authorized use.</strong> This is an offline reference and calculator. It transforms values you enter; it does not read, write, transmit, or clone any physical card by itself. Use it only within an expressly authorized and documented testing scope. Accessing, duplicating, or using access-control credentials without authorization may violate law, contract, or organizational policy — authorization can come from ownership or from explicit permission to test a credential owned by someone else, such as your employer.</p>
+<p><strong>Accuracy and production safety.</strong> Bit layouts and parity follow public specifications and, where a format’s exact rule isn’t published, the standard leading-even / trailing-odd Wiegand convention. Some formats are approximations. Outputs may be incomplete or incorrect. Do not use calculated values for production access decisions, credential issuance, or system changes without independently verifying them against the relevant specification and real hardware.</p>
+<p><strong>Warranty and trademarks.</strong> Provided “as is”, without warranty of any kind. This is not legal advice. Not affiliated with or endorsed by HID Global, Flipper Devices, the RFID Research Group / Proxmark3, or any other vendor or project; all product names and trademarks belong to their respective owners.</p>
+</div>
+<div id="dlgFoot"><button type="button" id="dlgClose">I Accept</button></div>
+</div>
+</div>
+<header><h1>RFID Rodeo</h1><p>Offline calculator &amp; bit-layout reference for Wiegand and smart-card formats. Runs entirely in your browser.</p></header>
+<div class="compare">
+ <h3>Compare two formats</h3>
+ <select id="cmpA"></select> &nbsp;vs&nbsp; <select id="cmpB"></select>
+ <div class="cmpgrid" id="cmpgrid"></div>
+ <div class="legend" id="legend"></div>
+</div>
+<div class="conv">
+ <h3>Value converter</h3>
+ <div class="convwrap">
+  <div class="convbox">
+   <div class="crow"><span class="lb">Hex:</span><input class="cv" id="cv_hex" spellcheck="false" autocomplete="off" placeholder=""></div>
+   <div class="crow"><span class="lb">Dec:</span><input class="cv" id="cv_dec" spellcheck="false" autocomplete="off"></div>
+   <div class="crow"><span class="lb">Bin:</span><input class="cv" id="cv_bin" spellcheck="false" autocomplete="off"><label class="padck"><input type="checkbox" id="cv_pad" checked> Pad 0's.</label></div>
+  </div>
+  <div class="convbox">
+   <div class="crow"><span class="lb">ASCII:</span><input class="cv ro" id="cv_ascii" readonly></div>
+   <div class="crow"><span class="lb">modHex:</span><input class="cv ro" id="cv_mod" readonly></div>
+  </div>
+ </div>
+</div>
+<div class="fpx">
+ <h3>Flipper &#8596; Proxmark parity tool</h3>
+ <p class="fpxsub">A Flipper Zero stores a credential's <b>data bits</b> (facility code + card number) and drops the Wiegand parity bits; a Proxmark raw frame needs those parity bits present. Add them to go Flipper &#8594; Proxmark, or strip &amp; verify them to go Proxmark &#8594; Flipper.</p>
+ <div class="fpxrow"><label>Format:</label><select id="fpx_fmt"></select></div>
+ <div class="fpxbox">
+  <div class="fpxdir">Flipper &#8594; Proxmark<span>ADD PARITY</span></div>
+  <div id="fpx_fields"></div>
+  <div class="fpxrow"><label>or Payload hex</label><input id="fpx_pay" class="mono" spellcheck="false" placeholder="data bits, no parity"></div>
+  <div class="fpxrow"><label>or Payload binary</label><input id="fpx_paybin" class="mono" spellcheck="false" placeholder="0/1 data bits, no parity"></div>
+  <button id="fpx_add">Add parity &#8594;</button>
+  <div class="out" id="fpx_addout">&nbsp;</div>
+  <div id="fpx_cmdrow" style="display:none;margin-top:10px;">
+   <div style="color:#f6c667;font-size:11px;letter-spacing:.03em;margin-bottom:5px;">Proxmark clone command &mdash; verify before use</div>
+   <div style="display:flex;gap:6px;align-items:stretch;"><input id="fpx_cmd" class="mono" readonly style="flex:1;min-width:0;background:#0f1b3d;border:1px solid #3b4a72;color:#dfe7f5;border-radius:5px;padding:6px 9px;font-size:12px;"><button type="button" class="fpxsm" id="fpx_cmdcopy">Copy</button></div>
+   <div id="fpx_cmdnote" style="color:#f6c667;font-size:12px;margin-top:6px;"></div>
+  </div>
+ </div>
+ <div class="fpxbox">
+  <div class="fpxdir">Proxmark &#8594; Flipper<span>STRIP / VERIFY</span></div>
+  <div class="fpxrow"><label>Full frame hex</label><input id="fpx_full" class="mono" spellcheck="false" placeholder="raw frame, with parity"></div>
+  <div class="fpxrow"><label>or Full frame binary</label><input id="fpx_fullbin" class="mono" spellcheck="false" placeholder="0/1 Wiegand bits, with parity"></div>
+  <button id="fpx_strip">Strip parity &#8594;</button>
+  <div class="out" id="fpx_stripout">&nbsp;</div>
+  <div id="fpx_savebrow" style="display:none;margin-top:10px;">
+   <div style="color:#f6c667;font-size:11px;letter-spacing:.03em;margin-bottom:5px;">Save for Flipper &mdash; verify before use</div>
+   <button type="button" class="fpxdl" id="fpx_saveflip">Save .rfid</button><span id="fpx_savename" style="color:#8a97bd;font-size:11.5px;margin-left:8px;"></span><div id="fpx_savenote" style="color:#8a97bd;font-size:11.5px;margin-top:6px;max-width:600px;line-height:1.5;"></div>
+  </div>
+ </div>
+</div>
+<div class="conv">
+ <h3>Identify a captured frame</h3>
+ <div class="convwrap" style="gap:8px;">
+  <div class="crow"><span class="lb">Bits:</span><input class="cv" id="id_bits" spellcheck="false" autocomplete="off" placeholder="paste 0/1 Wiegand bits" style="width:340px;"></div>
+  <div class="crow"><span class="lb">or Hex:</span><input class="cv" id="id_hex" spellcheck="false" autocomplete="off" placeholder="hex" style="width:190px;"><span class="lb" style="width:auto;margin:0 6px 0 12px;">len</span><input class="cv" id="id_len" spellcheck="false" autocomplete="off" placeholder="bits" style="width:70px;"></div>
+  <button class="idbtn" id="id_go" type="button">Identify</button>
+ </div>
+ <div class="out" id="id_out" style="max-width:820px;margin-top:10px;">&nbsp;</div>
+</div>
+<div class="wrap">
+<nav class="toc"><input class="tocfilter" id="tocfilter" type="search" placeholder="Filter formats…" spellcheck="false"><div id="toc"></div></nav>
+<main>
+<div class="intro">Each format shows its bit-position layout (from published field tables) plus a built-in calculator. Field widths and bit positions follow public specifications; where a format's exact parity mask is not published, parity uses the standard leading-even / trailing-odd convention. Undocumented bits are shown in grey. Formats marked <span class="vb verified" style="margin:0">Verified</span> have their field positions and parity checked against the Proxmark3 client reference (RFID Research Group / Iceman fork); <span class="vb documented" style="margin:0">Documented</span> formats follow published layouts with the standard parity convention; <span class="vb reference" style="margin:0">Reference</span> formats are shown for completeness and are not computed. <strong>Bit positions are numbered from 1 at the leftmost (most-significant) bit of the frame, and fields are packed most-significant-bit first.</strong> Verify against a physical reader before production use.</div>
+<div class="legend legmain" id="legend2"><span class="lgh">Colour key</span></div>
+<div id="sections"></div>
+</main>
+</div>
+<footer>RFID Rodeo — @@VERSION@@. Verified field layouts and parity are transcribed from the Proxmark3 client reference (RFID Research Group / Iceman fork): <a href="https://github.com/RfidResearchGroup/proxmark3/blob/master/client/src/wiegand_formats.c">wiegand_formats.c</a>. Community sources credited there include cardinfo.barkweb.com.au and proxclone.com. Independent educational tool — not affiliated with or endorsed by any vendor or project. <a href="#" id="showDisclaimer">View disclaimer &amp; credits</a></footer>
+@@SCRIPTS@@
+</body></html>
