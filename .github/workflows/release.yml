@@ -1,0 +1,80 @@
+name: Release
+
+# Pushing a tag such as v1.6 builds the page and the Flipper app, and attaches
+# them with their SHA-256 checksums. A new release stays a draft until you
+# write its notes and publish it.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Test the page
+        working-directory: tests
+        run: npm ci && npm test
+
+      - name: Check that the page says the same version as the tag
+        run: grep -qF "<title>RFID Rodeo ${GITHUB_REF_NAME}</title>" rfid-rodeo.html
+
+      - name: Build the Flipper app
+        working-directory: flipper
+        run: |
+          python3 -m pip install --upgrade ufbt
+          ufbt update --hw-target f7 --url https://github.com/Next-Flip/Momentum-Firmware/releases/download/mntm-012/flipper-z-f7-sdk-mntm-012.zip
+          ufbt
+
+      - name: Collect the files and write their checksums
+        run: |
+          mkdir release
+          cp rfid-rodeo.html "release/RFID-Rodeo-${GITHUB_REF_NAME}.html"
+          cp flipper/dist/rfid_rodeo.fap release/
+          cd release
+          sha256sum -- * | tee /tmp/SHA256SUMS.txt
+          mv /tmp/SHA256SUMS.txt .
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  # Only this job can write to the repository, and it runs no project code.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download the built files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release --dir release
+
+      - name: Check the checksums and attach the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/*
+          else
+            gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag \
+              --title "RFID-Rodeo-${GITHUB_REF_NAME}" \
+              --notes 'To check a download, put it next to `SHA256SUMS.txt` and run `sha256sum -c SHA256SUMS.txt --ignore-missing`.'
+          fi

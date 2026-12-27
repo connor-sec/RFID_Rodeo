@@ -30,11 +30,9 @@ function pack(name, fc, cn, il, oem) {
 }
 
 (async () => {
-  const html = fs.readFileSync(PAGE, 'utf8');
   const dom = await JSDOM.fromFile(PAGE, { runScripts: 'dangerously', url: 'file://' + PAGE });
   const w = dom.window;
-  const PM3 = Function('return ' + html.match(/var PM3=(\{.*?\});/)[1])();
-  Object.assign(PM3, {
+  const PM3 = Object.assign({}, w.PM3, {
     'Indala 27bit': 'ind27',
     'Indala 29bit': 'ind29',
     'Indala/Kantech KSF': 'Kantech',

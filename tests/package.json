@@ -3,7 +3,7 @@
   "private": true,
   "description": "Offline checks for rfid-rodeo.html. Not loaded by the page.",
   "scripts": {
-    "test": "node page.test.js",
+    "test": "node ../build.mjs --check && node page.test.js",
     "gen-vectors": "node gen-vectors.js"
   },
   "devDependencies": {

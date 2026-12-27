@@ -4,10 +4,10 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.5 | Yes |
+| 1.6 | Yes |
 | Older releases | No |
 
-1.5 is the supported release. Reports against older builds will not be addressed unless they also affect 1.5.
+1.6 is the supported release. Reports against older builds will not be addressed unless they also affect 1.6.
 
 ## Reporting a vulnerability
 
