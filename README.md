@@ -32,7 +32,7 @@ On Windows, run `Get-FileHash .\RFID-Rodeo-*.html` in PowerShell and compare the
 
 ## Flipper Zero app
 
-[`flipper/`](flipper/) is the on-device version. It opens a `.rfid` file saved on your Flipper and shows the matching Proxmark clone command. It works with `H10301`, `HIDProx` and `HIDExt` files, and is built for [Momentum](https://momentum-fw.dev/) firmware mntm-012. See its [README](flipper/README.md) for how to build and use it.
+[`flipper/`](flipper/) is the on-device version. It opens a `.rfid` file saved on your Flipper and shows the matching Proxmark clone command. It works with `H10301`, `HIDProx` and `HIDExt` files, and is built for [Momentum](https://momentum-fw.dev/) firmware mntm-012. From v1.7, the version is in the file name, such as `rfid_rodeo_v1.7.fap`, so delete the old file from the SD card when you update. See its [README](flipper/README.md) for how to build and use it.
 
 ## ⚠️ Authorized use only — for security research and education
 
@@ -94,7 +94,7 @@ node build.mjs
 
 In `formats.json`, `layout` lists the segments of the frame in order with their widths. In `fields`, `fixed`, `computed` and `parity`, bit positions count from 0. Formats shown only for reference have a `table`, whose positions count from 1: `"2:1-14"` writes 1 to 14 starting at bit 2, and `"1:*"` marks a parity bit.
 
-To release, change `VERSION` in `build.mjs`, rebuild, update the version in the docs and in `tests/page.test.js`, and push a matching tag such as `v1.7`. GitHub then tests the page, builds the Flipper app, and drafts a release with both files and their checksums.
+To release, change `VERSION` in `build.mjs` and `fap_version` in `flipper/application.fam`, rebuild, update the version in the docs and in `tests/page.test.js`, and push a matching tag such as `v1.7`. GitHub then tests the page, builds the Flipper app, and drafts a release with both files and their checksums.
 
 ## Tests
 
