@@ -27,8 +27,10 @@ jobs:
         working-directory: tests
         run: npm ci && npm test
 
-      - name: Check that the page says the same version as the tag
-        run: grep -qF "<title>RFID Rodeo ${GITHUB_REF_NAME}</title>" rfid-rodeo.html
+      - name: Check that the page and the app say the same version as the tag
+        run: |
+          grep -qF "<title>RFID Rodeo ${GITHUB_REF_NAME}</title>" rfid-rodeo.html
+          grep -qF "fap_version=\"${GITHUB_REF_NAME#v}\"" flipper/application.fam
 
       - name: Build the Flipper app
         working-directory: flipper
@@ -41,7 +43,7 @@ jobs:
         run: |
           mkdir release
           cp rfid-rodeo.html "release/RFID-Rodeo-${GITHUB_REF_NAME}.html"
-          cp flipper/dist/rfid_rodeo.fap release/
+          cp flipper/dist/rfid_rodeo.fap "release/rfid_rodeo_${GITHUB_REF_NAME}.fap"
           cd release
           sha256sum -- * | tee /tmp/SHA256SUMS.txt
           mv /tmp/SHA256SUMS.txt .
